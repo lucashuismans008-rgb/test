@@ -12,10 +12,18 @@ call npm.cmd run build
 
 echo.
 echo ===================================================
-echo [*] Vercel Authentication & Deployment
+echo [*] Stap 1: Inloggen bij Vercel
 echo ===================================================
-echo Kies nu in het venster hoe je wilt inloggen bij Vercel
-echo (bijvoorbeeld via GitHub of Email als je nog niet ingelogd bent).
+echo Kies nu hieronder hoe je wilt inloggen bij Vercel
+echo (selecteer GitHub of Email en druk op Enter).
+echo.
+
+cmd.exe /c npx.cmd vercel login
+
+echo.
+echo ===================================================
+echo [*] Stap 2: Publiceren naar Vercel Production
+echo ===================================================
 echo.
 
 cmd.exe /c npx.cmd vercel --prod
