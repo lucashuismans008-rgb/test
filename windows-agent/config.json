@@ -1,8 +1,7 @@
 {
-  "backend_url": "http://127.0.0.1:8000/api/v1",
+  "backend_url": "https://cyberguard-api-tlur.onrender.com/api/v1",
   "registration_token": "cg-win-agent-token-alpha",
   "heartbeat_interval_seconds": 30,
   "enable_process_monitoring": true,
-  "enable_security_checks": true,
-  "log_level": "INFO"
+  "enable_security_checks": true
 }

@@ -59,7 +59,7 @@ def load_config() -> Dict[str, Any]:
         except Exception as e:
             logger.warning(f"Could not read config.json: {e}. Using defaults.")
     return {
-        "backend_url": "http://127.0.0.1:8000/api/v1",
+        "backend_url": "https://cyberguard-api-tlur.onrender.com/api/v1",
         "registration_token": "cg-win-agent-token-alpha",
         "heartbeat_interval_seconds": 30,
         "enable_process_monitoring": True,
@@ -551,7 +551,7 @@ def get_connected_usb_devices() -> tuple[List[Dict[str, Any]], List[Dict[str, An
 class CyberGuardAgent:
     def __init__(self):
         self.config = load_config()
-        self.backend_url = self.config.get("backend_url", "http://127.0.0.1:8000/api/v1").rstrip("/")
+        self.backend_url = self.config.get("backend_url", "https://cyberguard-api-tlur.onrender.com/api/v1").rstrip("/")
         self.endpoint_id = self.config.get("endpoint_id")
         self.agent_auth_token = self.config.get("agent_auth_token")
         self.device_id = self.config.get("device_id") or get_device_id()
