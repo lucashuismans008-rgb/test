@@ -1,0 +1,75 @@
+# Render Infrastructure Blueprint for CyberGuard Enterprise SOC
+services:
+  # ─── FastAPI Production Backend API ───
+  - type: web
+    name: cyberguard-backend
+    runtime: docker
+    dockerfilePath: Dockerfile
+    plan: starter
+    region: frankfurt # or oregon, ohio, singapore
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: PORT
+        value: 8000
+      - key: ENVIRONMENT
+        value: production
+      - key: SECRET_KEY
+        generateValue: true
+      - key: DATABASE_URL
+        fromDatabase:
+          name: cyberguard-postgres
+          property: connectionString
+      - key: REDIS_URL
+        fromService:
+          type: redis
+          name: cyberguard-redis
+          property: connectionString
+      - key: CORS_ORIGINS
+        value: "https://cyberguardd-7jkpapkst-bjornjojo5-6954s-projects.vercel.app,https://cyberguardd-iota.vercel.app"
+      - key: ALLOW_PRIVATE_IP_SCANS
+        value: "false"
+
+  # ─── Persistent Background ARQ Worker ───
+  - type: worker
+    name: cyberguard-arq-worker
+    runtime: docker
+    dockerfilePath: Dockerfile
+    dockerCommand: "python -m app.core.tasks"
+    plan: starter
+    region: frankfurt
+    autoDeploy: true
+    envVars:
+      - key: ENVIRONMENT
+        value: production
+      - key: SECRET_KEY
+        fromService:
+          type: web
+          name: cyberguard-backend
+          envVarKey: SECRET_KEY
+      - key: DATABASE_URL
+        fromDatabase:
+          name: cyberguard-postgres
+          property: connectionString
+      - key: REDIS_URL
+        fromService:
+          type: redis
+          name: cyberguard-redis
+          property: connectionString
+
+  # ─── Redis 7 Cache & Task Broker ───
+  - type: redis
+    name: cyberguard-redis
+    plan: starter
+    region: frankfurt
+    maxmemoryPolicy: allkeys-lru
+    ipAllowList: [] # Internal network only
+
+databases:
+  # ─── Managed PostgreSQL 16 Enterprise Database ───
+  - name: cyberguard-postgres
+    plan: starter
+    region: frankfurt
+    databaseName: cyberguard_prod
+    user: cyberguard_admin
+    postgresMajorVersion: 16
