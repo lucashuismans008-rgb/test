@@ -1,39 +1,28 @@
 @echo off
-title CyberGuard - Deploy naar Vercel
-cd /d "%~dp0\frontend"
+setlocal
+cd /d "%~dp0frontend"
 
 echo ===================================================
 echo     CyberGuard - Frontend Deploy naar Vercel
 echo ===================================================
 echo.
 
-echo [*] Bouwen van de productie frontend...
-call npm run build
-
-if %ERRORLEVEL% NEQ 0 (
-    echo [!] Build mislukt! Los eerst de fouten op.
-    pause
-    exit /b %ERRORLEVEL%
-)
-
-echo.
-echo [*] Controleren van Vercel inlogstatus...
-call npx vercel whoami >nul 2>&1
-if %ERRORLEVEL% NEQ 0 (
-    echo [!] Je bent nog niet ingelogd bij Vercel.
-    echo [*] Er opent nu een inlogvenster...
-    echo [*] Kies hoe je wilt inloggen (bijv. GitHub of Email).
-    echo.
-    call npx vercel login
-)
-
-echo.
-echo [*] Deployen naar Vercel Production...
-call npx vercel --prod
+echo [*] Bouwen van de frontend...
+call npm.cmd run build
 
 echo.
 echo ===================================================
-echo [OK] Klaar! Controleer je live website op:
+echo [*] Vercel Authentication & Deployment
+echo ===================================================
+echo Kies nu in het venster hoe je wilt inloggen bij Vercel
+echo (bijvoorbeeld via GitHub of Email als je nog niet ingelogd bent).
+echo.
+
+cmd.exe /c npx.cmd vercel --prod
+
+echo.
+echo ===================================================
+echo Controleer je live website op:
 echo https://cyberguardd-iota.vercel.app/
 echo ===================================================
 echo.
