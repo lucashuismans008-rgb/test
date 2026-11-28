@@ -8,7 +8,7 @@ from sqlalchemy.orm import relationship
 from app.core.database import Base
 
 def utc_now():
-    return datetime.now(timezone.utc)
+    return datetime.now(timezone.utc).replace(tzinfo=None)
 
 class UserRole(str, enum.Enum):
     OWNER = "Owner"

@@ -15,7 +15,7 @@ logger = logging.getLogger("CyberGuard.Scheduler")
 
 
 def utc_now():
-    return datetime.now(timezone.utc)
+    return datetime.now(timezone.utc).replace(tzinfo=None)
 
 
 def _parse_cert_expiry(expiry_str: str) -> datetime | None:

@@ -10,7 +10,7 @@ from app.core.security import validate_target_url
 from app.models.entities import SeverityLevel
 
 def utc_now():
-    return datetime.now(timezone.utc)
+    return datetime.now(timezone.utc).replace(tzinfo=None)
 
 class WebsiteScannerService:
     @staticmethod

@@ -125,6 +125,6 @@ async def health_check():
         "database": db_status,
         "service": settings.PROJECT_NAME,
         "mode": "Enterprise SOC",
-        "build": "500-diag-v1",
+        "build": "500-diag-v2-naive-utc",
         "security_features": ["Argon2", "SSRF Protected", "Rate Limited", "Tenant Isolated"]
     }

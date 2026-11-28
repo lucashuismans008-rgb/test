@@ -10,7 +10,7 @@ from reportlab.lib import colors
 from app.core.config import settings
 
 def utc_now():
-    return datetime.now(timezone.utc)
+    return datetime.now(timezone.utc).replace(tzinfo=None)
 
 class ReportingService:
     @staticmethod

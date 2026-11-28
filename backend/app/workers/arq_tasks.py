@@ -11,7 +11,7 @@ logger = logging.getLogger("CyberGuard.Worker")
 
 
 def utc_now():
-    return datetime.now(timezone.utc)
+    return datetime.now(timezone.utc).replace(tzinfo=None)
 
 
 async def _record_job_start(session_factory, job_name: str, max_active_minutes: int = 15) -> Optional[int]:

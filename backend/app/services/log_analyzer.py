@@ -7,7 +7,7 @@ from datetime import datetime, timezone
 from app.models.entities import SeverityLevel
 
 def utc_now():
-    return datetime.now(timezone.utc)
+    return datetime.now(timezone.utc).replace(tzinfo=None)
 
 class LogAnalyzerService:
     @staticmethod

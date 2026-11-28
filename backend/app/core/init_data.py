@@ -19,7 +19,7 @@ from app.models.entities import (
 logger = logging.getLogger("CyberGuard.InitData")
 
 def utc_now():
-    return datetime.now(timezone.utc)
+    return datetime.now(timezone.utc).replace(tzinfo=None)
 
 async def seed_initial_data():
     await init_db()

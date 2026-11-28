@@ -14,7 +14,7 @@ from app.models.entities import (
 logger = logging.getLogger("CyberGuard.ThreatHunting")
 
 def utc_now():
-    return datetime.now(timezone.utc)
+    return datetime.now(timezone.utc).replace(tzinfo=None)
 
 class ThreatHuntingService:
     """

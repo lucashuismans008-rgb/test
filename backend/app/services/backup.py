@@ -22,7 +22,7 @@ logger = logging.getLogger("CyberGuard.Backup")
 
 
 def utc_now():
-    return datetime.now(timezone.utc)
+    return datetime.now(timezone.utc).replace(tzinfo=None)
 
 
 def compute_file_sha256(filepath: str) -> str:

@@ -12,7 +12,7 @@ from app.core.security import validate_target_url
 logger = logging.getLogger("CyberGuard.ASM")
 
 def utc_now():
-    return datetime.now(timezone.utc)
+    return datetime.now(timezone.utc).replace(tzinfo=None)
 
 class AttackSurfaceService:
     """
