@@ -49,43 +49,46 @@ async def get_db():
 
 
 async def init_db():
-    """Initializes tables using SQLAlchemy metadata as fallback or during development."""
+    """Initializes all tables using SQLAlchemy metadata (PostgreSQL + SQLite compatible)."""
+    # Import all models so SQLAlchemy metadata is fully populated before create_all
+    import app.models.entities  # noqa: F401
+
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
-        for col_sql in [
-            # User table fields
-            "ALTER TABLE users ADD COLUMN must_change_password BOOLEAN DEFAULT 0",
-            "ALTER TABLE users ADD COLUMN totp_secret VARCHAR(64)",
-            "ALTER TABLE users ADD COLUMN totp_enabled BOOLEAN DEFAULT 0",
-            # Phase 5 columns
-            "ALTER TABLE endpoint_processes ADD COLUMN ppid INTEGER",
-            "ALTER TABLE endpoint_processes ADD COLUMN parent_name VARCHAR(255)",
-            "ALTER TABLE endpoint_processes ADD COLUMN anomaly_type VARCHAR(128)",
-            # Phase 5 – Incident correlation fields
-            "ALTER TABLE incidents ADD COLUMN correlation_data TEXT",
-            "ALTER TABLE incidents ADD COLUMN related_endpoints TEXT",
-            "ALTER TABLE incidents ADD COLUMN related_ips TEXT",
-            "ALTER TABLE incidents ADD COLUMN related_users TEXT",
-            "ALTER TABLE incidents ADD COLUMN confidence_score INTEGER DEFAULT 85",
-            "ALTER TABLE incidents ADD COLUMN recommended_response VARCHAR(255)",
-            # Phase 6 – ThreatIndicator extended fields
-            "ALTER TABLE threat_indicators ADD COLUMN feed_name VARCHAR(128)",
-            "ALTER TABLE threat_indicators ADD COLUMN is_active BOOLEAN DEFAULT 1",
-            "ALTER TABLE threat_indicators ADD COLUMN ioc_hash VARCHAR(64)",
-            "ALTER TABLE threat_indicators ADD COLUMN matched_count INTEGER DEFAULT 0",
-            "ALTER TABLE threat_indicators ADD COLUMN auto_correlated BOOLEAN DEFAULT 0",
-            # Real Production Deployment additions
-            "ALTER TABLE endpoints ADD COLUMN device_id VARCHAR(255)",
-            "ALTER TABLE endpoints ADD COLUMN agent_auth_token_hash VARCHAR(64)",
-            "ALTER TABLE endpoints ADD COLUMN is_revoked BOOLEAN DEFAULT 0",
-            "ALTER TABLE endpoints ADD COLUMN cpu_percent FLOAT DEFAULT 0.0",
-            "ALTER TABLE endpoints ADD COLUMN memory_percent FLOAT DEFAULT 0.0",
-            "ALTER TABLE endpoints ADD COLUMN memory_mb FLOAT DEFAULT 0.0",
-        ]:
-            try:
-                await conn.execute(text(col_sql))
-            except Exception:
-                pass
+
+    # For existing SQLite databases: add columns that may be missing (safe no-op on PostgreSQL
+    # because create_all already created the full schema from the model definitions above)
+    if settings.DATABASE_URL.startswith("sqlite"):
+        async with engine.begin() as conn:
+            for col_sql in [
+                "ALTER TABLE users ADD COLUMN must_change_password BOOLEAN DEFAULT 0",
+                "ALTER TABLE users ADD COLUMN totp_secret VARCHAR(64)",
+                "ALTER TABLE users ADD COLUMN totp_enabled BOOLEAN DEFAULT 0",
+                "ALTER TABLE endpoint_processes ADD COLUMN ppid INTEGER",
+                "ALTER TABLE endpoint_processes ADD COLUMN parent_name VARCHAR(255)",
+                "ALTER TABLE endpoint_processes ADD COLUMN anomaly_type VARCHAR(128)",
+                "ALTER TABLE incidents ADD COLUMN correlation_data TEXT",
+                "ALTER TABLE incidents ADD COLUMN related_endpoints TEXT",
+                "ALTER TABLE incidents ADD COLUMN related_ips TEXT",
+                "ALTER TABLE incidents ADD COLUMN related_users TEXT",
+                "ALTER TABLE incidents ADD COLUMN confidence_score INTEGER DEFAULT 85",
+                "ALTER TABLE incidents ADD COLUMN recommended_response VARCHAR(255)",
+                "ALTER TABLE threat_indicators ADD COLUMN feed_name VARCHAR(128)",
+                "ALTER TABLE threat_indicators ADD COLUMN is_active BOOLEAN DEFAULT 1",
+                "ALTER TABLE threat_indicators ADD COLUMN ioc_hash VARCHAR(64)",
+                "ALTER TABLE threat_indicators ADD COLUMN matched_count INTEGER DEFAULT 0",
+                "ALTER TABLE threat_indicators ADD COLUMN auto_correlated BOOLEAN DEFAULT 0",
+                "ALTER TABLE endpoints ADD COLUMN device_id VARCHAR(255)",
+                "ALTER TABLE endpoints ADD COLUMN agent_auth_token_hash VARCHAR(64)",
+                "ALTER TABLE endpoints ADD COLUMN is_revoked BOOLEAN DEFAULT 0",
+                "ALTER TABLE endpoints ADD COLUMN cpu_percent FLOAT DEFAULT 0.0",
+                "ALTER TABLE endpoints ADD COLUMN memory_percent FLOAT DEFAULT 0.0",
+                "ALTER TABLE endpoints ADD COLUMN memory_mb FLOAT DEFAULT 0.0",
+            ]:
+                try:
+                    await conn.execute(text(col_sql))
+                except Exception:
+                    pass
 
 
 async def check_db_health() -> Dict[str, Any]:
