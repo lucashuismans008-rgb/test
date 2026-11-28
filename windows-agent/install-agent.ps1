@@ -1,107 +1,125 @@
 # =============================================================================
-# CYBERGUARD WINDOWS AGENT - AUTOMATISCHE INSTALLER
-# Voer dit uit in PowerShell als Administrator:
-# irm https://raw.githubusercontent.com/lucashuismans008-rgb/test/main/windows-agent/install-agent.ps1 | iex
+# CYBERGUARD WINDOWS AGENT - AUTOMATISCHE INSTALLER v2
+# Gebruik:
+#   irm https://raw.githubusercontent.com/lucashuismans008-rgb/test/main/windows-agent/install-agent.ps1 | iex
 # =============================================================================
 
-$ErrorActionPreference = "Stop"
-$INSTALL_DIR = "$env:ProgramFiles\CyberGuard"
+$INSTALL_DIR = "$env:USERPROFILE\CyberGuard"
 $REPO_BASE   = "https://raw.githubusercontent.com/lucashuismans008-rgb/test/main/windows-agent"
 $BACKEND_URL = "https://cyberguard-api-tlur.onrender.com/api/v1"
+$TASK_NAME   = "CyberGuardEndpointAgent"
 
 Write-Host ""
 Write-Host "============================================================" -ForegroundColor Cyan
-Write-Host "   CYBERGUARD ENDPOINT PROTECTION AGENT - INSTALLER        " -ForegroundColor Cyan
+Write-Host "   CYBERGUARD ENDPOINT PROTECTION AGENT - INSTALLER v2     " -ForegroundColor Cyan
 Write-Host "============================================================" -ForegroundColor Cyan
 Write-Host ""
 
-# --- Check Administrator ---
-if (-not ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]"Administrator")) {
-    Write-Host "[ERROR] Voer dit script uit als Administrator (rechtermuisknop -> Als administrator uitvoeren)." -ForegroundColor Red
-    pause
-    exit 1
-}
-
-# --- Check Python ---
-Write-Host "[1/5] Python controleren..." -ForegroundColor Yellow
+# --- Stap 1: Python checken ---
+Write-Host "[1/4] Python controleren..." -ForegroundColor Yellow
 $python = $null
 foreach ($cmd in @("python", "python3", "py")) {
     try {
         $ver = & $cmd --version 2>&1
-        if ($ver -match "Python 3") {
+        if ("$ver" -match "Python 3") {
             $python = $cmd
-            Write-Host "      OK: $ver gevonden ($cmd)" -ForegroundColor Green
+            Write-Host "      OK: $ver ($cmd)" -ForegroundColor Green
             break
         }
     } catch {}
 }
+
 if (-not $python) {
-    Write-Host "[ERROR] Python 3 niet gevonden. Download via: https://www.python.org/downloads/" -ForegroundColor Red
-    Write-Host "        Zorg dat je 'Add Python to PATH' aanvinkt tijdens de installatie!" -ForegroundColor Yellow
-    pause
+    Write-Host ""
+    Write-Host "  [!] Python 3 niet gevonden!" -ForegroundColor Red
+    Write-Host "  Stap 1: Ga naar https://www.python.org/downloads/" -ForegroundColor Yellow
+    Write-Host "  Stap 2: Installeer Python 3 (vink 'Add Python to PATH' aan!)" -ForegroundColor Yellow
+    Write-Host "  Stap 3: Herstart PowerShell en voer dit commando opnieuw uit." -ForegroundColor Yellow
+    Write-Host ""
+    Write-Host "Druk op Enter om te sluiten..."
+    $null = Read-Host
     exit 1
 }
 
-# --- Maak installatiemap ---
-Write-Host "[2/5] Installatiemap aanmaken: $INSTALL_DIR" -ForegroundColor Yellow
-New-Item -ItemType Directory -Force -Path $INSTALL_DIR | Out-Null
-Write-Host "      OK" -ForegroundColor Green
+# --- Stap 2: Installatiemap aanmaken ---
+Write-Host "[2/4] Installatiemap aanmaken: $INSTALL_DIR" -ForegroundColor Yellow
+try {
+    New-Item -ItemType Directory -Force -Path $INSTALL_DIR | Out-Null
+    Write-Host "      OK" -ForegroundColor Green
+} catch {
+    Write-Host "      FOUT: $_" -ForegroundColor Red
+    Write-Host "Druk op Enter om te sluiten..."; $null = Read-Host; exit 1
+}
 
-# --- Download agent bestanden ---
-Write-Host "[3/5] Agent bestanden downloaden van GitHub..." -ForegroundColor Yellow
-$files = @("agent.py", "config.json")
-foreach ($file in $files) {
-    $url = "$REPO_BASE/$file"
+# --- Stap 3: Agent bestanden downloaden ---
+Write-Host "[3/4] Bestanden downloaden van GitHub..." -ForegroundColor Yellow
+$ok = $true
+foreach ($file in @("agent.py", "config.json")) {
+    $url  = "$REPO_BASE/$file"
     $dest = Join-Path $INSTALL_DIR $file
     try {
-        Invoke-WebRequest -Uri $url -OutFile $dest -UseBasicParsing
+        $wc = New-Object System.Net.WebClient
+        $wc.DownloadFile($url, $dest)
         Write-Host "      Gedownload: $file" -ForegroundColor Green
     } catch {
-        Write-Host "[ERROR] Kon $file niet downloaden: $_" -ForegroundColor Red
-        pause
-        exit 1
+        Write-Host "      FOUT bij $file : $_" -ForegroundColor Red
+        $ok = $false
     }
 }
-
-# --- Installeer Python dependencies ---
-Write-Host "[4/5] Python packages installeren (psutil)..." -ForegroundColor Yellow
-& $python -m pip install psutil --quiet --user
-Write-Host "      OK" -ForegroundColor Green
-
-# --- Registreer als Windows Scheduled Task ---
-Write-Host "[5/5] Agent registreren als Windows opstarttaak..." -ForegroundColor Yellow
-$agentScript = Join-Path $INSTALL_DIR "agent.py"
-$taskName    = "CyberGuardEndpointAgent"
-$pythonFull  = (Get-Command $python -ErrorAction SilentlyContinue).Source
-
-# Verwijder bestaande taak als die er al is
-schtasks /Delete /TN $taskName /F 2>$null | Out-Null
-
-$taskAction  = "\"$pythonFull\" \"$agentScript\""
-$createCmd   = "schtasks /Create /TN `"$taskName`" /TR `"$taskAction`" /SC ONSTART /RU SYSTEM /F"
-$result      = cmd /c $createCmd 2>&1
-if ($LASTEXITCODE -ne 0) {
-    # Fallback: ONLOGON
-    $createCmd = "schtasks /Create /TN `"$taskName`" /TR `"$taskAction`" /SC ONLOGON /F"
-    cmd /c $createCmd 2>&1 | Out-Null
+if (-not $ok) {
+    Write-Host "Download mislukt. Controleer je internetverbinding." -ForegroundColor Red
+    Write-Host "Druk op Enter om te sluiten..."; $null = Read-Host; exit 1
 }
 
-# Start de taak direct
-schtasks /Run /TN $taskName 2>$null | Out-Null
-Write-Host "      OK: Agent gestart als '$taskName'" -ForegroundColor Green
+# --- Stap 4: psutil installeren + agent starten ---
+Write-Host "[4/4] Python package installeren en agent starten..." -ForegroundColor Yellow
+try {
+    & $python -m pip install psutil --quiet --user 2>&1 | Out-Null
+    Write-Host "      psutil: OK" -ForegroundColor Green
+} catch {
+    Write-Host "      psutil installatie overgeslagen (non-fatal)" -ForegroundColor DarkYellow
+}
+
+# Scheduled Task aanmaken (werkt zonder admin via ONLOGON/huidige gebruiker)
+$agentScript  = Join-Path $INSTALL_DIR "agent.py"
+$pythonFull   = (Get-Command $python -ErrorAction SilentlyContinue).Source
+if (-not $pythonFull) { $pythonFull = $python }
+
+$isAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]"Administrator")
+$taskCreated = $false
+
+if ($isAdmin) {
+    $cmd = "schtasks /Create /TN `"$TASK_NAME`" /TR `"`"$pythonFull`" `"$agentScript`"`" /SC ONSTART /RU SYSTEM /F"
+    $r = cmd /c $cmd 2>&1
+    if ($LASTEXITCODE -eq 0) { $taskCreated = $true }
+}
+
+if (-not $taskCreated) {
+    # Fallback zonder admin: taak voor huidige gebruiker bij login
+    $cmd = "schtasks /Create /TN `"$TASK_NAME`" /TR `"`"$pythonFull`" `"$agentScript`"`" /SC ONLOGON /F"
+    $r = cmd /c $cmd 2>&1
+    if ($LASTEXITCODE -eq 0) { $taskCreated = $true }
+}
+
+if ($taskCreated) {
+    schtasks /Run /TN $TASK_NAME 2>&1 | Out-Null
+    Write-Host "      Agent geregistreerd als Windows opstarttaak: $TASK_NAME" -ForegroundColor Green
+} else {
+    # Laatste fallback: start direct in achtergrond
+    Start-Process $pythonFull -ArgumentList "`"$agentScript`"" -WindowStyle Hidden
+    Write-Host "      Agent direct gestart (achtergrond)" -ForegroundColor Green
+}
 
 Write-Host ""
-Write-Host "============================================================" -ForegroundColor Cyan
-Write-Host "   INSTALLATIE VOLTOOID!                                    " -ForegroundColor Green
-Write-Host "============================================================" -ForegroundColor Cyan
+Write-Host "============================================================" -ForegroundColor Green
+Write-Host "   INSTALLATIE VOLTOOID!                                    " -ForegroundColor Green  
+Write-Host "============================================================" -ForegroundColor Green
 Write-Host ""
-Write-Host "   Backend:    $BACKEND_URL" -ForegroundColor White
-Write-Host "   Installatie: $INSTALL_DIR" -ForegroundColor White
-Write-Host "   Taak:        $taskName (start automatisch bij opstarten)" -ForegroundColor White
-Write-Host ""
-Write-Host "   De agent verbindt nu met CyberGuard en verschijnt" -ForegroundColor White
-Write-Host "   binnen 30 seconden op het dashboard." -ForegroundColor White
-Write-Host ""
+Write-Host "   Locatie:   $INSTALL_DIR" -ForegroundColor White
+Write-Host "   Backend:   $BACKEND_URL" -ForegroundColor White
 Write-Host "   Dashboard: https://cyberguardd-iota.vercel.app/" -ForegroundColor Cyan
 Write-Host ""
-pause
+Write-Host "   Je PC verschijnt binnen 30 seconden op het dashboard!" -ForegroundColor Green
+Write-Host ""
+Write-Host "Druk op Enter om te sluiten..."
+$null = Read-Host
