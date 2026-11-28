@@ -67,16 +67,18 @@ async def init_db():
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
 
-    # For existing SQLite databases: add columns that may be missing (safe no-op on PostgreSQL
-    # because create_all already created the full schema from the model definitions above)
-    if db_url.startswith("sqlite"):
-        async with engine.begin() as conn:
-            for col_sql in [
+    # Apply idempotent schema migrations for newly added columns across both PostgreSQL & SQLite
+    async with engine.begin() as conn:
+        if db_url.startswith("sqlite"):
+            migration_sqls = [
                 "ALTER TABLE users ADD COLUMN must_change_password BOOLEAN DEFAULT 0",
                 "ALTER TABLE users ADD COLUMN totp_secret VARCHAR(64)",
                 "ALTER TABLE users ADD COLUMN totp_enabled BOOLEAN DEFAULT 0",
                 "ALTER TABLE endpoint_processes ADD COLUMN ppid INTEGER",
                 "ALTER TABLE endpoint_processes ADD COLUMN parent_name VARCHAR(255)",
+                "ALTER TABLE endpoint_processes ADD COLUMN cmdline TEXT",
+                "ALTER TABLE endpoint_processes ADD COLUMN sha256 VARCHAR(64)",
+                "ALTER TABLE endpoint_processes ADD COLUMN signature_status VARCHAR(64) DEFAULT 'UNSIGNED'",
                 "ALTER TABLE endpoint_processes ADD COLUMN anomaly_type VARCHAR(128)",
                 "ALTER TABLE incidents ADD COLUMN correlation_data TEXT",
                 "ALTER TABLE incidents ADD COLUMN related_endpoints TEXT",
@@ -95,11 +97,47 @@ async def init_db():
                 "ALTER TABLE endpoints ADD COLUMN cpu_percent FLOAT DEFAULT 0.0",
                 "ALTER TABLE endpoints ADD COLUMN memory_percent FLOAT DEFAULT 0.0",
                 "ALTER TABLE endpoints ADD COLUMN memory_mb FLOAT DEFAULT 0.0",
-            ]:
-                try:
-                    await conn.execute(text(col_sql))
-                except Exception:
-                    pass
+                "ALTER TABLE endpoints ADD COLUMN protection_status TEXT DEFAULT '{}'",
+                "ALTER TABLE endpoints ADD COLUMN blocked_ips TEXT DEFAULT '[]'",
+            ]
+        else:
+            # PostgreSQL / asyncpg syntax
+            migration_sqls = [
+                "ALTER TABLE users ADD COLUMN IF NOT EXISTS must_change_password BOOLEAN DEFAULT FALSE",
+                "ALTER TABLE users ADD COLUMN IF NOT EXISTS totp_secret VARCHAR(64)",
+                "ALTER TABLE users ADD COLUMN IF NOT EXISTS totp_enabled BOOLEAN DEFAULT FALSE",
+                "ALTER TABLE endpoint_processes ADD COLUMN IF NOT EXISTS ppid INTEGER",
+                "ALTER TABLE endpoint_processes ADD COLUMN IF NOT EXISTS parent_name VARCHAR(255)",
+                "ALTER TABLE endpoint_processes ADD COLUMN IF NOT EXISTS cmdline TEXT",
+                "ALTER TABLE endpoint_processes ADD COLUMN IF NOT EXISTS sha256 VARCHAR(64)",
+                "ALTER TABLE endpoint_processes ADD COLUMN IF NOT EXISTS signature_status VARCHAR(64) DEFAULT 'UNSIGNED'",
+                "ALTER TABLE endpoint_processes ADD COLUMN IF NOT EXISTS anomaly_type VARCHAR(128)",
+                "ALTER TABLE incidents ADD COLUMN IF NOT EXISTS correlation_data JSON",
+                "ALTER TABLE incidents ADD COLUMN IF NOT EXISTS related_endpoints JSON DEFAULT '[]'::json",
+                "ALTER TABLE incidents ADD COLUMN IF NOT EXISTS related_ips JSON DEFAULT '[]'::json",
+                "ALTER TABLE incidents ADD COLUMN IF NOT EXISTS related_users JSON DEFAULT '[]'::json",
+                "ALTER TABLE incidents ADD COLUMN IF NOT EXISTS confidence_score INTEGER DEFAULT 85",
+                "ALTER TABLE incidents ADD COLUMN IF NOT EXISTS recommended_response VARCHAR(255)",
+                "ALTER TABLE threat_indicators ADD COLUMN IF NOT EXISTS feed_name VARCHAR(128)",
+                "ALTER TABLE threat_indicators ADD COLUMN IF NOT EXISTS is_active BOOLEAN DEFAULT TRUE",
+                "ALTER TABLE threat_indicators ADD COLUMN IF NOT EXISTS ioc_hash VARCHAR(64)",
+                "ALTER TABLE threat_indicators ADD COLUMN IF NOT EXISTS matched_count INTEGER DEFAULT 0",
+                "ALTER TABLE threat_indicators ADD COLUMN IF NOT EXISTS auto_correlated BOOLEAN DEFAULT FALSE",
+                "ALTER TABLE endpoints ADD COLUMN IF NOT EXISTS device_id VARCHAR(255)",
+                "ALTER TABLE endpoints ADD COLUMN IF NOT EXISTS agent_auth_token_hash VARCHAR(64)",
+                "ALTER TABLE endpoints ADD COLUMN IF NOT EXISTS is_revoked BOOLEAN DEFAULT FALSE",
+                "ALTER TABLE endpoints ADD COLUMN IF NOT EXISTS cpu_percent FLOAT DEFAULT 0.0",
+                "ALTER TABLE endpoints ADD COLUMN IF NOT EXISTS memory_percent FLOAT DEFAULT 0.0",
+                "ALTER TABLE endpoints ADD COLUMN IF NOT EXISTS memory_mb FLOAT DEFAULT 0.0",
+                "ALTER TABLE endpoints ADD COLUMN IF NOT EXISTS protection_status JSON DEFAULT '{}'::json",
+                "ALTER TABLE endpoints ADD COLUMN IF NOT EXISTS blocked_ips JSON DEFAULT '[]'::json",
+            ]
+
+        for col_sql in migration_sqls:
+            try:
+                await conn.execute(text(col_sql))
+            except Exception:
+                pass
 
 
 async def check_db_health() -> Dict[str, Any]:
