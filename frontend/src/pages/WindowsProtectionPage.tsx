@@ -165,9 +165,21 @@ export const WindowsProtectionPage: React.FC = () => {
     fetchUsbPolicy();
 
     // Establish WebSocket connection for real-time EDR alerts
-    const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
+    const rawBase = (import.meta.env.VITE_API_BASE_URL || "").replace(/\/+$/, "");
+    let wsHost = window.location.host;
+    let wsProtocol = window.location.protocol === "https:" ? "wss:" : "ws:";
+    if (rawBase) {
+      try {
+        const u = new URL(rawBase);
+        wsHost = u.host;
+        wsProtocol = u.protocol === "https:" ? "wss:" : "ws:";
+      } catch {}
+    } else if (window.location.hostname.includes("vercel.app")) {
+      wsHost = "cyberguard-api-tlur.onrender.com";
+      wsProtocol = "wss:";
+    }
     const token = localStorage.getItem("cyberguard_token") || "";
-    const wsUrl = `${protocol}//${window.location.host}/api/v1/ws/alerts?token=${encodeURIComponent(token)}`;
+    const wsUrl = `${wsProtocol}//${wsHost}/api/v1/ws/alerts?token=${encodeURIComponent(token)}`;
 
     try {
       const ws = new WebSocket(wsUrl);
