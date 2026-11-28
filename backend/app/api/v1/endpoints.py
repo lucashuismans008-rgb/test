@@ -24,7 +24,7 @@ from app.api.v1.ws import broadcast_security_alert
 from app.services.webhook_dispatcher import trigger_webhook
 
 def utc_now():
-    return datetime.now(timezone.utc)
+    return datetime.now(timezone.utc).replace(tzinfo=None)
 
 def is_older_than(dt: Optional[datetime], cutoff: datetime) -> bool:
     if not dt:
