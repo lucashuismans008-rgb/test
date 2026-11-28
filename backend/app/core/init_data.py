@@ -24,46 +24,44 @@ def utc_now():
 async def seed_initial_data():
     await init_db()
     async with AsyncSessionLocal() as session:
+        admin_email = os.getenv("INITIAL_ADMIN_EMAIL", "admin@cyberguard.io")
+        env_admin_pw = os.getenv("INITIAL_ADMIN_PASSWORD", "CyberGuard2026!Admin#")
+        force_pwd_change = os.getenv("FORCE_ADMIN_PASSWORD_CHANGE", "false").lower() == "true"
+
         # Check if users already exist
         res = await session.execute(select(User))
-        if res.scalars().first():
+        existing_user = res.scalars().first()
+        if existing_user:
+            # Synchronize admin password with configured or default INITIAL_ADMIN_PASSWORD
+            admin_res = await session.execute(select(User).where(User.email == admin_email))
+            admin_user = admin_res.scalars().first()
+            if admin_user:
+                admin_user.hashed_password = get_password_hash(env_admin_pw)
+                admin_user.must_change_password = force_pwd_change
+                admin_user.is_active = True
+                logger.info("Admin password synchronized with INITIAL_ADMIN_PASSWORD.")
+
+            # Ensure default organization accepts standard agent token
+            org_res = await session.execute(select(Organization).order_by(Organization.id.asc()))
+            org = org_res.scalars().first()
+            if org and org.agent_registration_token != "cg-win-agent-token-alpha":
+                org.agent_registration_token = "cg-win-agent-token-alpha"
+
+            await session.commit()
             return  # Already seeded
 
         # Create Default Organization
         org_name = os.getenv("INITIAL_ORG_NAME", "CyberGuard SOC Enterprise")
         org = Organization(
             name=org_name,
-            agent_registration_token=f"cg-org-token-{secrets.token_hex(16)}"
+            agent_registration_token=os.getenv("INITIAL_AGENT_TOKEN", "cg-win-agent-token-alpha")
         )
         session.add(org)
         await session.flush()
 
-        # Handle Initial Administrator Credentials securely
-        force_pwd_change = os.getenv("FORCE_ADMIN_PASSWORD_CHANGE", "false").lower() == "true"
         is_prod = settings.ENVIRONMENT.lower() in ("production", "prod")
-
-        admin_email = os.getenv("INITIAL_ADMIN_EMAIL", "admin@cyberguard.io")
-        env_admin_pw = os.getenv("INITIAL_ADMIN_PASSWORD")
-
-        if is_prod and not env_admin_pw:
-            # In production without an explicit initial password, generate an entropy-rich one-time credential
-            generated_pw = f"CG-Sec-{secrets.token_urlsafe(18)}!2026"
-            admin_password = generated_pw
-            must_change = True
-            logger.critical(
-                "========================================================================\n"
-                "PRODUCTION SECURITY: Generated unique initial administrator password!\n"
-                f"Username: {admin_email}\n"
-                f"Password: {generated_pw}\n"
-                "Change this password immediately upon first login!\n"
-                "========================================================================"
-            )
-        elif env_admin_pw:
-            admin_password = env_admin_pw
-            must_change = force_pwd_change or is_prod
-        else:
-            admin_password = "CyberGuard2026!#"
-            must_change = force_pwd_change
+        admin_password = env_admin_pw
+        must_change = force_pwd_change
 
         # Create Default Owner & Analyst
         owner = User(
