@@ -62,7 +62,8 @@ async def generate_enrollment_token(
         "expires_at": expires_at.isoformat(),
         "expires_in_minutes": 15,
         "organization_id": current_user.organization_id,
-        "install_command": f"powershell -ExecutionPolicy Bypass -File install-agent.ps1 -ServerUrl http://localhost:8000 -Token {raw_token}",
+        "install_command": f"irm https://raw.githubusercontent.com/lucashuismans008-rgb/test/main/windows-agent/install-agent.ps1 | iex",
+        "install_command_with_token": f"powershell -ExecutionPolicy Bypass -Command \"$env:CG_TOKEN='{raw_token}'; irm https://raw.githubusercontent.com/lucashuismans008-rgb/test/main/windows-agent/install-agent.ps1 | iex\"",
         "download_url": "/api/v1/endpoints/agent/download"
     }
 

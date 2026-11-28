@@ -43,16 +43,16 @@ class Settings(BaseSettings):
     REDIS_SOCKET_TIMEOUT: float = float(os.getenv("REDIS_SOCKET_TIMEOUT", "2.0"))
     CACHE_DEFAULT_TTL: int = int(os.getenv("CACHE_DEFAULT_TTL", "300"))  # 5 minutes
 
-    # CORS
+    # CORS — production-first; localhost only in non-production
     BACKEND_CORS_ORIGINS: List[str] = [
-        "http://localhost:5173",
-        "http://127.0.0.1:5173",
-        "http://localhost:3000",
-        "http://127.0.0.1:3000",
-        "https://localhost",
-        "https://127.0.0.1",
-        "https://cyberguardd-7jkpapkst-bjornjojo5-6954s-projects.vercel.app",
         "https://cyberguardd-iota.vercel.app",
+        "https://cyberguardd-7jkpapkst-bjornjojo5-6954s-projects.vercel.app",
+        *([
+            "http://localhost:5173",
+            "http://127.0.0.1:5173",
+            "http://localhost:3000",
+            "http://127.0.0.1:3000",
+        ] if os.getenv("ENVIRONMENT", "development") != "production" else []),
         *[origin.strip() for origin in os.getenv("CORS_ORIGINS", "").split(",") if origin.strip()]
     ]
 
