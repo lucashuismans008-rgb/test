@@ -441,6 +441,178 @@ def get_startup_entries() -> List[Dict[str, Any]]:
     return entries[:30]
 
 
+def get_installed_software() -> List[Dict[str, Any]]:
+    """Enumerate installed software from Windows registry (HKLM Uninstall keys)."""
+    apps = []
+    if sys.platform != "win32":
+        return [{"display_name": "CyberGuard Agent", "version": "2.0.0", "publisher": "CyberGuard", "install_location": "C:\\Program Files\\CyberGuard"}]
+    try:
+        import winreg
+        reg_paths = [
+            (winreg.HKEY_LOCAL_MACHINE, r"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall"),
+            (winreg.HKEY_LOCAL_MACHINE, r"SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall"),
+            (winreg.HKEY_CURRENT_USER, r"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall"),
+        ]
+        seen = set()
+        for root, path in reg_paths:
+            try:
+                key = winreg.OpenKey(root, path, 0, winreg.KEY_READ)
+                i = 0
+                while True:
+                    try:
+                        subkey_name = winreg.EnumKey(key, i)
+                        subkey = winreg.OpenKey(key, subkey_name, 0, winreg.KEY_READ)
+                        def _read(name, default=""):
+                            try:
+                                val, _ = winreg.QueryValueEx(subkey, name)
+                                return str(val).strip()
+                            except Exception:
+                                return default
+                        name = _read("DisplayName")
+                        if name and name not in seen:
+                            seen.add(name)
+                            apps.append({
+                                "display_name": name,
+                                "version": _read("DisplayVersion"),
+                                "publisher": _read("Publisher"),
+                                "install_location": _read("InstallLocation"),
+                            })
+                        winreg.CloseKey(subkey)
+                        i += 1
+                    except OSError:
+                        break
+                winreg.CloseKey(key)
+            except Exception:
+                pass
+    except Exception as e:
+        logger.debug(f"Software inventory error: {e}")
+    return apps[:200]
+
+
+def get_security_events_extended() -> List[Dict[str, Any]]:
+    """Collect Windows Security + Sysmon events (Event IDs 1,3,7,11,4625,4672,7045)."""
+    events = []
+    if sys.platform != "win32":
+        return events
+    try:
+        import subprocess
+        # Query multiple event IDs from Security and System logs
+        queries = [
+            ("Security", 4625, "Failed Logon"),
+            ("Security", 4672, "Special Privileges Assigned"),
+            ("System", 7045, "New Service Installed"),
+        ]
+        for log_name, event_id, description in queries:
+            cmd = [
+                "powershell", "-NoProfile", "-Command",
+                f"Get-WinEvent -LogName '{log_name}' -FilterXPath '*[System[EventID={event_id}]]' "
+                f"-MaxEvents 20 -ErrorAction SilentlyContinue | "
+                "ForEach-Object { $_.TimeCreated.ToString('o') + '|' + $_.Id + '|' + $_.Message.Substring(0, [Math]::Min(200, $_.Message.Length)).Replace(\"`n\",\" \") }"
+            ]
+            try:
+                r = subprocess.run(cmd, capture_output=True, text=True, timeout=5)
+                for line in (r.stdout or "").strip().split("\n"):
+                    if "|" in line:
+                        parts = line.strip().split("|", 2)
+                        if len(parts) >= 2:
+                            events.append({
+                                "timestamp": parts[0],
+                                "event_id": int(parts[1]) if parts[1].isdigit() else event_id,
+                                "log_name": log_name,
+                                "description": description,
+                                "message": parts[2] if len(parts) > 2 else "",
+                                "process_name": "",
+                            })
+            except Exception:
+                pass
+        # Try Sysmon log if available
+        try:
+            sysmon_cmd = [
+                "powershell", "-NoProfile", "-Command",
+                "Get-WinEvent -LogName 'Microsoft-Windows-Sysmon/Operational' -MaxEvents 50 -ErrorAction SilentlyContinue | "
+                "ForEach-Object { $_.TimeCreated.ToString('o') + '|' + $_.Id + '|' + $_.Properties[0].Value + '|' + $_.Properties[3].Value }"
+            ]
+            r = subprocess.run(sysmon_cmd, capture_output=True, text=True, timeout=5)
+            for line in (r.stdout or "").strip().split("\n"):
+                parts = line.strip().split("|", 3)
+                if len(parts) >= 2:
+                    events.append({
+                        "timestamp": parts[0],
+                        "event_id": int(parts[1]) if len(parts) > 1 and parts[1].isdigit() else 0,
+                        "log_name": "Sysmon",
+                        "description": f"Sysmon Event {parts[1]}",
+                        "message": parts[3] if len(parts) > 3 else "",
+                        "process_name": parts[2] if len(parts) > 2 else "",
+                    })
+        except Exception:
+            pass
+    except Exception as e:
+        logger.debug(f"Security events collection error: {e}")
+    return events[:100]
+
+
+def perform_memory_scan(target_pid: Optional[int] = None) -> List[Dict[str, Any]]:
+    """Scan processes for suspicious RWX anonymous memory regions (process injection indicators)."""
+    findings = []
+    try:
+        import psutil
+        pids = [target_pid] if target_pid else [p.pid for p in psutil.process_iter()]
+        for pid in pids:
+            try:
+                proc = psutil.Process(pid)
+                # Check for injected DLLs / unsigned modules
+                try:
+                    maps = proc.memory_maps()
+                    for m in maps:
+                        path = m.path if hasattr(m, 'path') else ""
+                        # Anonymous executable regions are suspicious (no backing file)
+                        if hasattr(m, 'perms') and 'x' in m.perms and not path:
+                            findings.append({
+                                "pid": pid,
+                                "process_name": proc.name(),
+                                "region": getattr(m, 'addr', "unknown"),
+                                "perms": getattr(m, 'perms', "rwx"),
+                                "size": getattr(m, 'size', 0),
+                                "finding": "Anonymous executable memory region (potential process injection)",
+                                "severity": "high",
+                            })
+                except (psutil.AccessDenied, psutil.NoSuchProcess, AttributeError):
+                    pass
+            except (psutil.NoSuchProcess, psutil.AccessDenied):
+                continue
+    except Exception as e:
+        logger.debug(f"Memory scan error: {e}")
+    return findings
+
+
+def perform_yara_scan(target_path: str, rule_content: str) -> List[Dict[str, Any]]:
+    """Perform YARA scan on a file or directory. Requires yara-python."""
+    matches_out = []
+    try:
+        import yara  # type: ignore
+        rules = yara.compile(source=rule_content)
+        import os
+        if os.path.isfile(target_path):
+            matches = rules.match(target_path)
+            for m in matches:
+                matches_out.append({"file": target_path, "rule": m.rule, "tags": list(m.tags), "strings": [str(s) for s in m.strings[:5]]})
+        elif os.path.isdir(target_path):
+            for root, _, files in os.walk(target_path):
+                for fname in files[:500]:
+                    fpath = os.path.join(root, fname)
+                    try:
+                        matches = rules.match(fpath)
+                        for m in matches:
+                            matches_out.append({"file": fpath, "rule": m.rule, "tags": list(m.tags), "strings": [str(s) for s in m.strings[:5]]})
+                    except Exception:
+                        pass
+    except ImportError:
+        matches_out.append({"error": "yara-python not installed on agent. Run: pip install yara-python"})
+    except Exception as e:
+        matches_out.append({"error": str(e)})
+    return matches_out
+
+
 def get_file_integrity_records() -> List[Dict[str, Any]]:
     """Performs cryptographic hashing of critical OS configuration files."""
     records = []
@@ -882,6 +1054,16 @@ class CyberGuardAgent:
         except Exception:
             pass
 
+        # Collect new telemetry for 8-module EDR features
+        security_events = get_security_events_extended()
+        installed_software = getattr(self, '_pending_software', None)
+        yara_results = getattr(self, '_pending_yara_results', [])
+        memory_findings = getattr(self, '_pending_memory_findings', [])
+        # Clear pending telemetry after including in heartbeat
+        self._pending_yara_results = []
+        self._pending_memory_findings = []
+        self._pending_software = None
+
         protection_status = {
             "real_time_monitoring": True,
             "ransomware_shield": True,
@@ -919,6 +1101,10 @@ class CyberGuardAgent:
             "protection_status": protection_status,
             "defender_health": defender_health,
             "firewall_profile_details": firewall_profiles,
+            "security_events": security_events,
+            "yara_results": yara_results,
+            "memory_findings": memory_findings,
+            "installed_software": installed_software if installed_software else [],
         }
 
         try:
@@ -1062,6 +1248,80 @@ class CyberGuardAgent:
                     result = f"FIM baseline updated for {fpath} to {new_hash}"
                 elif command_type == "PING":
                     result = "PONG — CyberGuard Agent active and defending."
+                elif command_type == "EXEC_COMMAND":
+                    cmd_str = payload.get("command", "")
+                    shell = payload.get("shell", "powershell")
+                    timeout_secs = int(payload.get("timeout_seconds", 30))
+                    # Blocklist check on agent side too
+                    _blocklist = ["format c:", "del /s", "rmdir /s /q c:\\", "shutdown /", "reg delete hklm",
+                                  "bcdedit /deletevalue", "wbadmin delete", "vssadmin delete shadows"]
+                    cmd_lower = cmd_str.lower()
+                    if any(b in cmd_lower for b in _blocklist):
+                        result = "BLOCKED: Command is on the security blocklist."
+                        success = False
+                    else:
+                        try:
+                            proc = subprocess.run(
+                                [shell, "-NoProfile", "-Command", cmd_str] if shell == "powershell" else ["cmd", "/c", cmd_str],
+                                capture_output=True, text=True, timeout=timeout_secs
+                            )
+                            result = (proc.stdout or "") + (proc.stderr or "")
+                            result = result[:4000]  # Truncate to 4KB
+                        except subprocess.TimeoutExpired:
+                            result = f"Command timed out after {timeout_secs} seconds."
+                            success = False
+                        except Exception as ex:
+                            result = f"Execution error: {ex}"
+                            success = False
+                elif command_type == "YARA_SCAN":
+                    target_path = payload.get("target_path", "C:\\Temp")
+                    rule_content = payload.get("rule_content", "")
+                    if rule_content:
+                        findings = perform_yara_scan(target_path, rule_content)
+                        result = json.dumps(findings)
+                        # Store for next heartbeat
+                        self._pending_yara_results = getattr(self, '_pending_yara_results', [])
+                        self._pending_yara_results.append({
+                            "target_path": target_path,
+                            "rule_name": payload.get("rule_name", "custom"),
+                            "findings": findings,
+                            "matches_count": len([f for f in findings if "error" not in f]),
+                            "status": "THREAT_FOUND" if any("error" not in f for f in findings if f) else "CLEAN",
+                        })
+                    else:
+                        result = "No YARA rule content provided."
+                        success = False
+                elif command_type == "MEMORY_SCAN":
+                    target_pid = payload.get("pid")
+                    findings = perform_memory_scan(target_pid)
+                    result = json.dumps(findings)
+                    self._pending_memory_findings = getattr(self, '_pending_memory_findings', [])
+                    self._pending_memory_findings.extend(findings)
+                elif command_type in ("DEFENDER_QUICK_SCAN", "DEFENDER_FULL_SCAN", "DEFENDER_UPDATE_DEFINITIONS", "DEFENDER_GET_STATUS"):
+                    if sys.platform == "win32":
+                        try:
+                            if command_type == "DEFENDER_QUICK_SCAN":
+                                ps_cmd = "Start-MpScan -ScanType QuickScan"
+                            elif command_type == "DEFENDER_FULL_SCAN":
+                                ps_cmd = "Start-MpScan -ScanType FullScan"
+                            elif command_type == "DEFENDER_UPDATE_DEFINITIONS":
+                                ps_cmd = "Update-MpSignature"
+                            else:  # GET_STATUS
+                                ps_cmd = "Get-MpComputerStatus | Select-Object -Property AntivirusEnabled,RealTimeProtectionEnabled,AntispywareSignatureLastUpdated,AntivirusSignatureVersion | ConvertTo-Json"
+                            proc = subprocess.run(
+                                ["powershell", "-NoProfile", "-Command", ps_cmd],
+                                capture_output=True, text=True, timeout=120
+                            )
+                            result = (proc.stdout or proc.stderr or "Command dispatched.").strip()[:2000]
+                        except Exception as ex:
+                            result = f"Defender command error: {ex}"
+                            success = False
+                    else:
+                        result = "Defender commands require Windows platform."
+                elif command_type == "SOFTWARE_AUDIT":
+                    software = get_installed_software()
+                    self._pending_software = software
+                    result = f"Software inventory collected: {len(software)} applications."
                 else:
                     result = f"Unknown command '{command_type}' — skipped."
             except Exception as e:

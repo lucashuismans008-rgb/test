@@ -979,5 +979,143 @@ export const api = {
     const res = await fetch(`${API_BASE}/webhooks/${webhookId}/deliveries?limit=${limit}`, { headers: getHeaders() });
     if (!res.ok) throw new Error("Failed to fetch webhook deliveries");
     return res.json();
-  }
+  },
+
+
+  // ============================================================
+  // EDR Advanced 8-Module API Methods
+  // ============================================================
+
+  // 1. Forensic Terminal
+  async execTerminalCommand(endpointId: number, command: string) {
+    const res = await fetch(`${API_BASE}/endpoints/${endpointId}/terminal/exec`, {
+      method: "POST",
+      headers: getHeaders(),
+      body: JSON.stringify({ command, shell: "powershell", timeout_seconds: 30 }),
+    });
+    if (!res.ok) throw new Error("Failed to dispatch terminal command");
+    return res.json();
+  },
+
+  async getTerminalLogs(endpointId: number, limit: number = 100) {
+    const res = await fetch(`${API_BASE}/endpoints/${endpointId}/terminal/logs?limit=${limit}`, { headers: getHeaders() });
+    if (!res.ok) throw new Error("Failed to fetch terminal logs");
+    return res.json();
+  },
+
+  // 2. YARA Scanning
+  async runYaraScan(endpointId: number, targetPath: string, ruleName: string, ruleContent?: string) {
+    const res = await fetch(`${API_BASE}/endpoints/${endpointId}/yara-scans/run`, {
+      method: "POST",
+      headers: getHeaders(),
+      body: JSON.stringify({ target_path: targetPath, rule_name: ruleName, rule_content: ruleContent || null }),
+    });
+    if (!res.ok) throw new Error("Failed to dispatch YARA scan");
+    return res.json();
+  },
+
+  async getYaraScans(endpointId: number) {
+    const res = await fetch(`${API_BASE}/endpoints/${endpointId}/yara-scans`, { headers: getHeaders() });
+    if (!res.ok) throw new Error("Failed to fetch YARA scans");
+    return res.json();
+  },
+
+  // 3. MITRE ATT&CK Heatmap
+  async getMitreHeatmap() {
+    const res = await fetch(`${API_BASE}/endpoints/mitre-heatmap`, { headers: getHeaders() });
+    if (!res.ok) throw new Error("Failed to fetch MITRE heatmap");
+    return res.json();
+  },
+
+  // 4. Sysmon Events
+  async getSysmonEvents(endpointId: number, limit: number = 200) {
+    const res = await fetch(`${API_BASE}/endpoints/${endpointId}/sysmon-events?limit=${limit}`, { headers: getHeaders() });
+    if (!res.ok) throw new Error("Failed to fetch sysmon events");
+    return res.json();
+  },
+
+  // 5. Memory Forensics
+  async getMemoryFindings(endpointId: number) {
+    const res = await fetch(`${API_BASE}/endpoints/${endpointId}/memory-findings`, { headers: getHeaders() });
+    if (!res.ok) throw new Error("Failed to fetch memory findings");
+    return res.json();
+  },
+
+  async triggerMemoryScan(endpointId: number, pid?: number) {
+    const url = pid
+      ? `${API_BASE}/endpoints/${endpointId}/memory-scan?pid=${pid}`
+      : `${API_BASE}/endpoints/${endpointId}/memory-scan`;
+    const res = await fetch(url, { method: "POST", headers: getHeaders() });
+    if (!res.ok) throw new Error("Failed to trigger memory scan");
+    return res.json();
+  },
+
+  // 6. Windows Defender Orchestrator
+  async defenderAction(endpointId: number, action: string) {
+    const res = await fetch(`${API_BASE}/endpoints/${endpointId}/defender/action`, {
+      method: "POST",
+      headers: getHeaders(),
+      body: JSON.stringify({ action }),
+    });
+    if (!res.ok) throw new Error("Failed to dispatch Defender action");
+    return res.json();
+  },
+
+  async getDefenderStatus(endpointId: number) {
+    const res = await fetch(`${API_BASE}/endpoints/${endpointId}/defender/status`, { headers: getHeaders() });
+    if (!res.ok) throw new Error("Failed to fetch Defender status");
+    return res.json();
+  },
+
+  // 7. Playbook Builder (EDR Advanced — routes /endpoints/playbooks)
+  async listEdrPlaybooks() {
+    const res = await fetch(`${API_BASE}/endpoints/playbooks`, { headers: getHeaders() });
+    if (!res.ok) throw new Error("Failed to list EDR playbooks");
+    return res.json();
+  },
+
+  async createEdrPlaybook(payload: { name: string; description?: string; trigger_type: string; condition_config?: Record<string, any>; action_type: string }) {
+    const res = await fetch(`${API_BASE}/endpoints/playbooks`, {
+      method: "POST",
+      headers: getHeaders(),
+      body: JSON.stringify(payload),
+    });
+    if (!res.ok) throw new Error("Failed to create EDR playbook");
+    return res.json();
+  },
+
+  async updateEdrPlaybook(id: number, payload: Partial<{ name: string; description: string; trigger_type: string; condition_config: Record<string, any>; action_type: string; is_active: boolean }>) {
+    const res = await fetch(`${API_BASE}/endpoints/playbooks/${id}`, {
+      method: "PUT",
+      headers: getHeaders(),
+      body: JSON.stringify(payload),
+    });
+    if (!res.ok) throw new Error("Failed to update EDR playbook");
+    return res.json();
+  },
+
+  async deleteEdrPlaybook(id: number) {
+    const res = await fetch(`${API_BASE}/endpoints/playbooks/${id}`, { method: "DELETE", headers: getHeaders() });
+    if (!res.ok && res.status !== 204) throw new Error("Failed to delete EDR playbook");
+    return true;
+  },
+
+  async toggleEdrPlaybook(id: number) {
+    const res = await fetch(`${API_BASE}/endpoints/playbooks/${id}/toggle`, { method: "POST", headers: getHeaders() });
+    if (!res.ok) throw new Error("Failed to toggle EDR playbook");
+    return res.json();
+  },
+
+  // 8. Software CVE Audit
+  async getInstalledSoftware(endpointId: number) {
+    const res = await fetch(`${API_BASE}/endpoints/${endpointId}/installed-software`, { headers: getHeaders() });
+    if (!res.ok) throw new Error("Failed to fetch installed software");
+    return res.json();
+  },
+
+  async triggerSoftwareAudit(endpointId: number) {
+    const res = await fetch(`${API_BASE}/endpoints/${endpointId}/software-audit`, { method: "POST", headers: getHeaders() });
+    if (!res.ok) throw new Error("Failed to trigger software audit");
+    return res.json();
+  },
 };

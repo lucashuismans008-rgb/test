@@ -9,6 +9,8 @@ from app.api.v1 import (
     network_defense, zero_trust, attack_path, unified_incidents,
     # Phase 7 & 8 Cloud & Developer API
     developer, webhooks, public_api,
+    # Phase 9 — EDR Advanced (8-module extension)
+    edr_advanced,
 )
 
 api_router = APIRouter()
@@ -47,5 +49,7 @@ api_router.include_router(unified_incidents.router, prefix="/unified-incidents",
 api_router.include_router(developer.router, prefix="/developer", tags=["Developer Portal & API Keys"])
 api_router.include_router(webhooks.router, prefix="/webhooks", tags=["Outbound Webhooks Engine"])
 api_router.include_router(public_api.router, prefix="/public", tags=["Public External SOC API"])
+# Phase 9 — EDR Advanced 8-Module Extension
+api_router.include_router(edr_advanced.router, prefix="/endpoints", tags=["EDR Advanced (Terminal, YARA, MITRE, Memory, Defender, Playbooks, CVE)"])
 
 

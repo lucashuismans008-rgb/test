@@ -305,3 +305,156 @@ class ThreatIntelLookupResponse(BaseModel):
     details: Dict[str, Any] = {}
     sources: List[str] = []
 
+
+
+# ==============================================================================
+# EDR ADVANCED SCHEMAS — 8 Module Extension
+# ==============================================================================
+
+class TerminalCommandRequest(BaseModel):
+    command: str
+    shell: str = "powershell"
+    timeout_seconds: int = 30
+
+
+class TerminalCommandResponse(BaseModel):
+    log_id: int
+    status: str
+    output: str
+    executed_at: datetime
+
+
+class TerminalLogResponse(BaseModel):
+    id: int
+    endpoint_id: int
+    user_email: str
+    command: str
+    output: str
+    status: str
+    executed_at: datetime
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class YaraScanRequest(BaseModel):
+    target_path: str
+    rule_name: str
+    rule_content: Optional[str] = None
+
+
+class YaraScanResponse(BaseModel):
+    id: int
+    endpoint_id: int
+    target_path: str
+    rule_name: str
+    matches_count: int
+    findings: List[Dict[str, Any]] = []
+    status: str
+    scanned_at: datetime
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class MitreTechniqueHit(BaseModel):
+    technique_id: str
+    technique_name: str
+    hit_count: int
+    severity: str
+
+
+class MitreTacticCell(BaseModel):
+    tactic_id: str
+    tactic_name: str
+    techniques: List[MitreTechniqueHit]
+    total_hits: int
+
+
+class MitreHeatmapResponse(BaseModel):
+    total_detections: int
+    total_hits: int
+    period_days: int
+    tactics: List[Dict[str, Any]]
+    top_techniques: List[Dict[str, Any]]
+
+
+class SysmonEventResponse(BaseModel):
+    id: int
+    endpoint_id: int
+    event_id: int
+    event_type: str
+    description: str
+    process_name: str
+    process_path: str
+    mitre_tactic: str
+    mitre_technique: str
+    severity: str
+    timestamp: datetime
+    event_data: Dict[str, Any] = {}
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class MemoryFindingResponse(BaseModel):
+    id: int
+    endpoint_id: int
+    pid: Optional[int] = None
+    process_name: str
+    detection_type: str
+    confidence: int
+    severity: str
+    evidence: Dict[str, Any] = {}
+    detected_at: datetime
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class DefenderActionRequest(BaseModel):
+    action: str  # QUICK_SCAN, FULL_SCAN, UPDATE_DEFINITIONS, GET_STATUS
+
+
+class InstalledSoftwareResponse(BaseModel):
+    id: int
+    endpoint_id: int
+    display_name: str
+    version: str
+    publisher: str
+    install_location: str
+    cve_count: int
+    cve_matches: List[Dict[str, Any]] = []
+    risk_level: str
+    last_audited: datetime
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class EDRPlaybookRuleCreate(BaseModel):
+    name: str
+    description: Optional[str] = None
+    trigger_type: str  # RANSOMWARE_BURST, UNVERIFIED_TEMP_EXEC, MALICIOUS_IP_OUTBOUND, UNAUTHORIZED_USB, FIM_TAMPERING
+    condition_config: Dict[str, Any] = {}
+    action_type: str  # ISOLATE_HOST, TERMINATE_PROCESS, QUARANTINE_FILE, BLOCK_IP, NOTIFY_SOC
+
+
+class EDRPlaybookRuleUpdate(BaseModel):
+    name: Optional[str] = None
+    description: Optional[str] = None
+    trigger_type: Optional[str] = None
+    condition_config: Optional[Dict[str, Any]] = None
+    action_type: Optional[str] = None
+    is_active: Optional[bool] = None
+
+
+class EDRPlaybookRuleResponse(BaseModel):
+    id: int
+    organization_id: int
+    name: str
+    description: str
+    trigger_type: str
+    condition_config: Dict[str, Any]
+    action_type: str
+    is_active: bool
+    execution_count: int
+    last_triggered_at: Optional[datetime] = None
+    created_at: datetime
+
+    model_config = ConfigDict(from_attributes=True)

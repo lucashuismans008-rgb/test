@@ -272,3 +272,101 @@ export interface Incident {
   created_at: string;
   resolution_summary?: string;
 }
+
+
+// ============================================================
+// EDR Advanced 8-Module Types
+// ============================================================
+
+export interface TerminalLog {
+  id: number;
+  endpoint_id: number;
+  user_email: string;
+  command: string;
+  output: string;
+  status: string;
+  executed_at: string;
+}
+
+export interface YaraScanRecord {
+  id: number;
+  endpoint_id: number;
+  target_path: string;
+  rule_name: string;
+  matches_count: number;
+  findings: Array<Record<string, any>>;
+  status: string;
+  scanned_at: string;
+}
+
+export interface MitreHeatmapData {
+  total_detections: number;
+  total_hits: number;
+  period_days: number;
+  tactics: Array<{
+    tactic_id: string;
+    tactic_name: string;
+    techniques: Array<{
+      technique_id: string;
+      technique_name: string;
+      hit_count: number;
+      severity: string;
+    }>;
+    total_hits: number;
+  }>;
+  top_techniques: Array<Record<string, any>>;
+}
+
+export interface SysmonEvent {
+  id: number;
+  endpoint_id: number;
+  event_id: number;
+  event_type: string;
+  description: string;
+  process_name: string;
+  process_path: string;
+  mitre_tactic: string;
+  mitre_technique: string;
+  severity: string;
+  timestamp: string;
+  event_data: Record<string, any>;
+}
+
+export interface MemoryFinding {
+  id: number;
+  endpoint_id: number;
+  pid: number | null;
+  process_name: string;
+  detection_type: string;
+  confidence: number;
+  severity: string;
+  evidence: Record<string, any>;
+  detected_at: string;
+}
+
+export interface InstalledSoftware {
+  id: number;
+  endpoint_id: number;
+  display_name: string;
+  version: string;
+  publisher: string;
+  install_location: string;
+  cve_count: number;
+  cve_matches: Array<Record<string, any>>;
+  risk_level: string;
+  last_audited: string;
+}
+
+export interface PlaybookRule {
+  id: number;
+  organization_id: number;
+  name: string;
+  description: string;
+  trigger_type: string;
+  condition_config: Record<string, any>;
+  action_type: string;
+  is_active: boolean;
+  execution_count: number;
+  last_triggered_at: string | null;
+  created_at: string;
+}

@@ -5,13 +5,16 @@ import {
   AlertTriangle, Usb, History, Search, Sliders, ChevronRight,
   Plus, Copy, Check, Download, Trash2, Globe, Server,
   RotateCcw, Crosshair, Eye, Cpu, Wifi, ShieldCheck, Database,
-  HardDrive, XCircle, AlertCircle
+  HardDrive, XCircle, AlertCircle, Bug, Grid, Layers, Package,
+  BookOpen, Zap, MemoryStick
 } from "lucide-react";
 import { api } from "../services/api";
 import {
   Endpoint, EDRDetection, NetworkConnection, QuarantinedFile,
   FIMBaseline, EDRSecurityPolicy, EndpointProtectionStatus,
-  ThreatIntelResult, EndpointProcess
+  ThreatIntelResult, EndpointProcess,
+  TerminalLog, YaraScanRecord, MitreHeatmapData, SysmonEvent,
+  MemoryFinding, InstalledSoftware, PlaybookRule
 } from "../types";
 
 type TabId =
@@ -25,7 +28,15 @@ type TabId =
   | "quarantine"
   | "threat_intel"
   | "timeline"
-  | "policies";
+  | "policies"
+  | "terminal"
+  | "yara"
+  | "mitre"
+  | "sysmon"
+  | "memory"
+  | "defender"
+  | "playbooks"
+  | "software";
 
 export const WindowsProtectionPage: React.FC = () => {
   const [endpoints, setEndpoints] = useState<Endpoint[]>([]);
@@ -75,6 +86,36 @@ export const WindowsProtectionPage: React.FC = () => {
   // WebSocket Live Alerts
   const [liveAlert, setLiveAlert] = useState<any>(null);
   const wsRef = useRef<WebSocket | null>(null);
+
+  // === 8 Advanced EDR Module States ===
+  // 1. Forensic Terminal
+  const [terminalInput, setTerminalInput] = useState("");
+  const [terminalHistory, setTerminalHistory] = useState<TerminalLog[]>([]);
+  const [terminalLoading, setTerminalLoading] = useState(false);
+  // 2. YARA Scanning
+  const [yaraScans, setYaraScans] = useState<YaraScanRecord[]>([]);
+  const [yaraPath, setYaraPath] = useState("C:\\Temp");
+  const [yaraRule, setYaraRule] = useState("LockBit_Ransomware");
+  const [yaraCustomRule, setYaraCustomRule] = useState("");
+  const [yaraLoading, setYaraLoading] = useState(false);
+  // 3. MITRE ATT&CK
+  const [mitreData, setMitreData] = useState<MitreHeatmapData | null>(null);
+  // 4. Sysmon Events
+  const [sysmonEvents, setSysmonEvents] = useState<SysmonEvent[]>([]);
+  // 5. Memory Forensics
+  const [memoryFindings, setMemoryFindings] = useState<MemoryFinding[]>([]);
+  const [memoryScanLoading, setMemoryScanLoading] = useState(false);
+  // 6. Windows Defender
+  const [defenderStatus, setDefenderStatus] = useState<any>(null);
+  const [defenderLoading, setDefenderLoading] = useState(false);
+  // 7. Playbooks
+  const [playbooks, setPlaybooks] = useState<PlaybookRule[]>([]);
+  const [showPlaybookForm, setShowPlaybookForm] = useState(false);
+  const [newPlaybook, setNewPlaybook] = useState({ name: "", description: "", trigger_type: "RANSOMWARE_BURST", condition_config: {}, action_type: "ISOLATE_HOST" });
+  const [playbookLoading, setPlaybookLoading] = useState(false);
+  // 8. Software CVE Audit
+  const [softwareList, setSoftwareList] = useState<InstalledSoftware[]>([]);
+  const [softwareLoading, setSoftwareLoading] = useState(false);
 
   const fetchEndpoints = async () => {
     setLoading(true);
@@ -137,11 +178,133 @@ export const WindowsProtectionPage: React.FC = () => {
       } else if (activeTab === "policies") {
         const pol = await api.getEdrSecurityPolicies(epId);
         setEdrPolicy(pol);
+      } else if (activeTab === "terminal") {
+        const logs = await api.getTerminalLogs(epId);
+        setTerminalHistory(logs);
+      } else if (activeTab === "yara") {
+        const scans = await api.getYaraScans(epId);
+        setYaraScans(scans);
+      } else if (activeTab === "mitre") {
+        const heatmap = await api.getMitreHeatmap();
+        setMitreData(heatmap);
+      } else if (activeTab === "sysmon") {
+        const evts = await api.getSysmonEvents(epId);
+        setSysmonEvents(evts);
+      } else if (activeTab === "memory") {
+        const findings = await api.getMemoryFindings(epId);
+        setMemoryFindings(findings);
+      } else if (activeTab === "defender") {
+        const status = await api.getDefenderStatus(epId);
+        setDefenderStatus(status);
+      } else if (activeTab === "playbooks") {
+        const pbs = await api.listEdrPlaybooks();
+        setPlaybooks(pbs);
+      } else if (activeTab === "software") {
+        const sw = await api.getInstalledSoftware(epId);
+        setSoftwareList(sw);
       }
     } catch (err: any) {
       console.error("Telemetry fetch notice:", err);
     } finally {
       setRefreshing(false);
+    }
+  };
+
+  // === 8 Module Action Handlers ===
+  const handleTerminalExec = async () => {
+    if (!selectedEndpoint || !terminalInput.trim()) return;
+    setTerminalLoading(true);
+    try {
+      const result = await api.execTerminalCommand(selectedEndpoint.id, terminalInput.trim());
+      setTerminalHistory(prev => [result, ...prev]);
+      setTerminalInput("");
+    } catch (err: any) {
+      setErrorMsg("Terminal dispatch failed: " + (err?.message || "Unknown error"));
+    } finally {
+      setTerminalLoading(false);
+    }
+  };
+
+  const handleYaraScan = async () => {
+    if (!selectedEndpoint) return;
+    setYaraLoading(true);
+    try {
+      const result = await api.runYaraScan(selectedEndpoint.id, yaraPath, yaraRule, yaraCustomRule || undefined);
+      setYaraScans(prev => [result, ...prev]);
+      setSuccessMsg("YARA scan dispatched to endpoint.");
+    } catch (err: any) {
+      setErrorMsg("YARA scan failed: " + (err?.message || "Unknown error"));
+    } finally {
+      setYaraLoading(false);
+    }
+  };
+
+  const handleMemoryScan = async () => {
+    if (!selectedEndpoint) return;
+    setMemoryScanLoading(true);
+    try {
+      await api.triggerMemoryScan(selectedEndpoint.id);
+      setSuccessMsg("Memory scan dispatched to endpoint.");
+    } catch (err: any) {
+      setErrorMsg("Memory scan failed: " + (err?.message || "Unknown error"));
+    } finally {
+      setMemoryScanLoading(false);
+    }
+  };
+
+  const handleDefenderAction = async (action: string) => {
+    if (!selectedEndpoint) return;
+    setDefenderLoading(true);
+    try {
+      await api.defenderAction(selectedEndpoint.id, action);
+      setSuccessMsg(`Defender ${action} dispatched to endpoint.`);
+    } catch (err: any) {
+      setErrorMsg("Defender action failed: " + (err?.message || "Unknown error"));
+    } finally {
+      setDefenderLoading(false);
+    }
+  };
+
+  const handleCreatePlaybook = async () => {
+    setPlaybookLoading(true);
+    try {
+      const created = await api.createEdrPlaybook(newPlaybook);
+      setPlaybooks(prev => [created, ...prev]);
+      setShowPlaybookForm(false);
+      setNewPlaybook({ name: "", description: "", trigger_type: "RANSOMWARE_BURST", condition_config: {}, action_type: "ISOLATE_HOST" });
+      setSuccessMsg("Playbook rule created.");
+    } catch (err: any) {
+      setErrorMsg("Failed to create playbook: " + (err?.message || "Unknown error"));
+    } finally {
+      setPlaybookLoading(false);
+    }
+  };
+
+  const handleTogglePlaybook = async (id: number) => {
+    try {
+      const updated = await api.toggleEdrPlaybook(id);
+      setPlaybooks(prev => prev.map(p => p.id === id ? { ...p, is_active: updated.is_active } : p));
+    } catch {}
+  };
+
+  const handleDeletePlaybook = async (id: number) => {
+    try {
+      await api.deleteEdrPlaybook(id);
+      setPlaybooks(prev => prev.filter(p => p.id !== id));
+      setSuccessMsg("Playbook rule deleted.");
+    } catch {}
+  };
+
+  const handleSoftwareAudit = async () => {
+    if (!selectedEndpoint) return;
+    setSoftwareLoading(true);
+    try {
+      await api.triggerSoftwareAudit(selectedEndpoint.id);
+      setSuccessMsg("Software audit dispatched. Results will appear after next agent heartbeat.");
+    } catch (err: any) {
+      setErrorMsg("Software audit failed: " + (err?.message || "Unknown error"));
+    } finally {
+      setSoftwareLoading(false);
     }
   };
 
@@ -352,6 +515,14 @@ export const WindowsProtectionPage: React.FC = () => {
     { id: "threat_intel", label: "Threat Intel", icon: <Crosshair className="w-4 h-4" /> },
     { id: "timeline", label: "Forensics Timeline", icon: <History className="w-4 h-4" /> },
     { id: "policies", label: "Security Policies", icon: <Sliders className="w-4 h-4" /> },
+    { id: "terminal", label: "Forensic Terminal", icon: <Terminal className="w-4 h-4" /> },
+    { id: "yara", label: "YARA Scanner", icon: <Bug className="w-4 h-4" /> },
+    { id: "mitre", label: "MITRE ATT&CK", icon: <Grid className="w-4 h-4" /> },
+    { id: "sysmon", label: "Event Logs", icon: <Layers className="w-4 h-4" /> },
+    { id: "memory", label: "Memory Forensics", icon: <MemoryStick className="w-4 h-4" /> },
+    { id: "defender", label: "Defender Cloud", icon: <ShieldCheck className="w-4 h-4" /> },
+    { id: "playbooks", label: "Playbooks", icon: <BookOpen className="w-4 h-4" /> },
+    { id: "software", label: "CVE Audit", icon: <Package className="w-4 h-4" /> },
   ];
 
   return (
@@ -1443,6 +1614,383 @@ export const WindowsProtectionPage: React.FC = () => {
         </div>
       )}
 
+      {/* ============= FORENSIC TERMINAL ============= */}
+      {activeTab === "terminal" && (
+        <div className="space-y-4">
+          <div className="p-5 rounded-2xl bg-slate-900 border border-slate-800">
+            <div className="flex items-center gap-3 mb-4">
+              <div className="p-2 rounded-xl bg-green-500/10 border border-green-500/30 text-green-400"><Terminal className="w-5 h-5" /></div>
+              <div>
+                <h3 className="text-base font-bold text-white">Live Forensic Terminal</h3>
+                <p className="text-xs text-slate-400">Dispatch signed PowerShell commands to endpoint — all commands are audited</p>
+              </div>
+            </div>
+            <div className="bg-black rounded-xl border border-green-900/50 font-mono text-xs text-green-300 p-4 h-64 overflow-y-auto mb-3 space-y-2">
+              {terminalHistory.length === 0 ? (
+                <span className="text-slate-500">No commands executed yet. Enter a command below.</span>
+              ) : (
+                terminalHistory.slice(0, 20).map((log: any, i: number) => (
+                  <div key={i} className="border-b border-slate-800 pb-2">
+                    <div className="flex gap-2"><span className="text-cyan-400">PS&gt;</span><span className="text-white">{log.command}</span></div>
+                    <div className={`mt-1 whitespace-pre-wrap text-[11px] ${log.status === "BLOCKED" ? "text-red-400" : "text-green-200"}`}>{log.output || "(no output)"}</div>
+                    <div className="text-slate-600 text-[10px] mt-0.5">{log.user_email} · {new Date(log.executed_at).toLocaleString()} · <span className={log.status === "BLOCKED" ? "text-red-400" : "text-green-400"}>{log.status}</span></div>
+                  </div>
+                ))
+              )}
+            </div>
+            <div className="flex gap-2">
+              <input className="flex-1 bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-xs font-mono text-green-300 placeholder-slate-600 focus:outline-none focus:ring-1 focus:ring-green-500"
+                placeholder='e.g. Get-Process | Sort CPU -Desc | Select -First 10 | Format-Table Name,CPU'
+                value={terminalInput} onChange={e => setTerminalInput(e.target.value)} onKeyDown={e => e.key === "Enter" && handleTerminalExec()} />
+              <button onClick={handleTerminalExec} disabled={terminalLoading || !selectedEndpoint || !terminalInput.trim()}
+                className="px-4 py-2 rounded-lg bg-green-700 hover:bg-green-600 disabled:opacity-40 text-white text-xs font-semibold flex items-center gap-1">
+                {terminalLoading ? <RefreshCw className="w-3 h-3 animate-spin" /> : <Zap className="w-3 h-3" />} Execute
+              </button>
+            </div>
+            <div className="text-[10px] text-amber-400 mt-2 flex items-center gap-1">
+              <AlertTriangle className="w-3 h-3" /> Destructive commands (format, shutdown, reg delete, etc.) are automatically blocked and logged.
+            </div>
+          </div>
+          <div className="p-4 rounded-2xl bg-slate-900 border border-slate-800">
+            <h4 className="text-sm font-semibold text-slate-200 mb-3">Command Audit Log</h4>
+            <table className="w-full text-xs">
+              <thead><tr className="border-b border-slate-700 text-slate-400 text-left">
+                <th className="py-2 px-2">Time</th><th className="py-2 px-2">Command</th><th className="py-2 px-2">User</th><th className="py-2 px-2">Status</th>
+              </tr></thead>
+              <tbody>{terminalHistory.map((log: any, i: number) => (
+                <tr key={i} className="border-b border-slate-800 hover:bg-slate-800/40">
+                  <td className="py-2 px-2 text-slate-400 whitespace-nowrap">{new Date(log.executed_at).toLocaleString()}</td>
+                  <td className="py-2 px-2 font-mono text-slate-200 max-w-xs truncate">{log.command}</td>
+                  <td className="py-2 px-2 text-slate-400">{log.user_email}</td>
+                  <td className="py-2 px-2"><span className={`px-2 py-0.5 rounded-full text-[10px] font-semibold ${log.status === "BLOCKED" ? "bg-red-900/50 text-red-300" : log.status === "SUCCESS" ? "bg-green-900/50 text-green-300" : "bg-amber-900/50 text-amber-300"}`}>{log.status}</span></td>
+                </tr>
+              ))}</tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {/* ============= YARA SCANNER ============= */}
+      {activeTab === "yara" && (
+        <div className="space-y-4">
+          <div className="p-5 rounded-2xl bg-slate-900 border border-slate-800">
+            <div className="flex items-center gap-3 mb-4">
+              <div className="p-2 rounded-xl bg-purple-500/10 border border-purple-500/30 text-purple-400"><Bug className="w-5 h-5" /></div>
+              <div><h3 className="text-base font-bold text-white">YARA Threat Scanner</h3><p className="text-xs text-slate-400">Cryptographic signature scanning with built-in and custom YARA rulesets</p></div>
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+              <div>
+                <label className="text-xs text-slate-400 block mb-1">Rule Set</label>
+                <select className="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white" value={yaraRule} onChange={e => setYaraRule(e.target.value)}>
+                  {["LockBit_Ransomware","Cobalt_Strike_Beacon","Mimikatz","Webshell_Generic","PowerShell_Obfuscated","custom"].map(r => <option key={r} value={r}>{r}</option>)}
+                </select>
+              </div>
+              <div>
+                <label className="text-xs text-slate-400 block mb-1">Scan Target Path</label>
+                <input className="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white" value={yaraPath} onChange={e => setYaraPath(e.target.value)} placeholder="C:\Temp" />
+              </div>
+            </div>
+            {yaraRule === "custom" && (
+              <div className="mb-4">
+                <label className="text-xs text-slate-400 block mb-1">Custom YARA Rule</label>
+                <textarea className="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-xs font-mono text-green-300 h-28" value={yaraCustomRule} onChange={e => setYaraCustomRule(e.target.value)} placeholder={`rule MyRule {\n    strings:\n        $s1 = "malware" nocase\n    condition: $s1\n}`} />
+              </div>
+            )}
+            <button onClick={handleYaraScan} disabled={yaraLoading || !selectedEndpoint} className="px-4 py-2 rounded-lg bg-purple-700 hover:bg-purple-600 disabled:opacity-40 text-white text-xs font-semibold flex items-center gap-2">
+              {yaraLoading ? <RefreshCw className="w-3 h-3 animate-spin" /> : <Search className="w-3 h-3" />} Dispatch YARA Scan
+            </button>
+          </div>
+          <div className="p-4 rounded-2xl bg-slate-900 border border-slate-800">
+            <h4 className="text-sm font-semibold text-slate-200 mb-3">Scan History</h4>
+            <table className="w-full text-xs">
+              <thead><tr className="border-b border-slate-700 text-slate-400 text-left">
+                <th className="py-2 px-2">Time</th><th className="py-2 px-2">Rule</th><th className="py-2 px-2">Target</th><th className="py-2 px-2">Matches</th><th className="py-2 px-2">Status</th>
+              </tr></thead>
+              <tbody>
+                {yaraScans.map((s: any) => (
+                  <tr key={s.id} className="border-b border-slate-800 hover:bg-slate-800/40">
+                    <td className="py-2 px-2 text-slate-400 whitespace-nowrap">{new Date(s.scanned_at).toLocaleString()}</td>
+                    <td className="py-2 px-2 text-purple-300">{s.rule_name}</td>
+                    <td className="py-2 px-2 font-mono text-slate-300 max-w-xs truncate">{s.target_path}</td>
+                    <td className="py-2 px-2 text-white font-semibold">{s.matches_count}</td>
+                    <td className="py-2 px-2"><span className={`px-2 py-0.5 rounded-full text-[10px] font-semibold ${s.status === "THREAT_FOUND" ? "bg-red-900/50 text-red-300" : s.status === "CLEAN" ? "bg-green-900/50 text-green-300" : "bg-amber-900/50 text-amber-300"}`}>{s.status}</span></td>
+                  </tr>
+                ))}
+                {yaraScans.length === 0 && <tr><td colSpan={5} className="py-6 text-center text-slate-500">No scans yet. Dispatch a scan above.</td></tr>}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {/* ============= MITRE ATT&CK ============= */}
+      {activeTab === "mitre" && (
+        <div className="space-y-4">
+          <div className="p-5 rounded-2xl bg-slate-900 border border-slate-800">
+            <div className="flex items-center gap-3 mb-4">
+              <div className="p-2 rounded-xl bg-orange-500/10 border border-orange-500/30 text-orange-400"><Grid className="w-5 h-5" /></div>
+              <div><h3 className="text-base font-bold text-white">MITRE ATT&amp;CK Detection Heatmap</h3><p className="text-xs text-slate-400">Real-time adversarial technique coverage mapped from EDR detections (last 30 days)</p></div>
+              {mitreData && <span className="ml-auto text-xs text-slate-400 bg-slate-800 px-3 py-1 rounded-full">{mitreData.total_detections} detections</span>}
+            </div>
+            {mitreData ? (
+              <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
+                {(mitreData.tactics || []).map((tactic: any) => (
+                  <div key={tactic.tactic_id} className={`p-3 rounded-xl border ${tactic.total_hits > 0 ? "border-orange-500/40 bg-orange-950/30" : "border-slate-700 bg-slate-800/40"}`}>
+                    <div className="flex items-center justify-between mb-1">
+                      <span className="text-xs font-bold text-slate-200">{tactic.tactic_name}</span>
+                      {tactic.total_hits > 0 && <span className="bg-orange-500 text-white text-[10px] font-bold px-1.5 py-0.5 rounded-full">{tactic.total_hits}</span>}
+                    </div>
+                    <div className="text-[10px] text-slate-500 mb-1">{tactic.tactic_id}</div>
+                    {(tactic.techniques || []).map((tech: any) => (
+                      <div key={tech.technique_id} className="text-[11px] flex items-center justify-between gap-1 mt-0.5">
+                        <span className={`truncate ${tech.hit_count > 0 ? "text-orange-300" : "text-slate-500"}`}>{tech.technique_name}</span>
+                        {tech.hit_count > 0 && <span className={`shrink-0 px-1 rounded text-[10px] font-bold ${tech.severity === "critical" ? "bg-red-700 text-white" : "bg-orange-800 text-orange-200"}`}>{tech.hit_count}</span>}
+                      </div>
+                    ))}
+                    {(!tactic.techniques || tactic.techniques.length === 0) && <div className="text-[10px] text-slate-600 mt-1">No hits</div>}
+                  </div>
+                ))}
+              </div>
+            ) : <div className="py-12 text-center text-slate-500">Loading MITRE ATT&amp;CK heatmap...</div>}
+          </div>
+        </div>
+      )}
+
+      {/* ============= SYSMON EVENTS ============= */}
+      {activeTab === "sysmon" && (
+        <div className="p-5 rounded-2xl bg-slate-900 border border-slate-800">
+          <div className="flex items-center gap-3 mb-4">
+            <div className="p-2 rounded-xl bg-blue-500/10 border border-blue-500/30 text-blue-400"><Layers className="w-5 h-5" /></div>
+            <div><h3 className="text-base font-bold text-white">Sysmon &amp; Windows Event Log Collector</h3><p className="text-xs text-slate-400">Deep event log parsing with MITRE ATT&amp;CK technique tagging (IDs 1,3,7,11,4625,4672,7045)</p></div>
+          </div>
+          <table className="w-full text-xs">
+            <thead><tr className="border-b border-slate-700 text-slate-400 text-left">
+              <th className="py-2 px-2">Time</th><th className="py-2 px-2">ID</th><th className="py-2 px-2">Type</th><th className="py-2 px-2">Process</th><th className="py-2 px-2">MITRE Tactic</th><th className="py-2 px-2">Severity</th>
+            </tr></thead>
+            <tbody>
+              {sysmonEvents.map((ev: any) => (
+                <tr key={ev.id} className="border-b border-slate-800 hover:bg-slate-800/40">
+                  <td className="py-2 px-2 text-slate-400 whitespace-nowrap">{new Date(ev.timestamp).toLocaleString()}</td>
+                  <td className="py-2 px-2 text-blue-400 font-mono font-bold">{ev.event_id}</td>
+                  <td className="py-2 px-2 text-slate-200">{ev.event_type}</td>
+                  <td className="py-2 px-2 font-mono text-slate-300 max-w-xs truncate">{ev.process_name || "-"}</td>
+                  <td className="py-2 px-2">{ev.mitre_tactic && <span className="px-2 py-0.5 rounded-full bg-orange-900/50 text-orange-300 text-[10px]">{ev.mitre_tactic}</span>}</td>
+                  <td className="py-2 px-2"><span className={`px-2 py-0.5 rounded-full text-[10px] font-semibold ${ev.severity === "high" || ev.severity === "critical" ? "bg-red-900/50 text-red-300" : ev.severity === "medium" ? "bg-amber-900/50 text-amber-300" : "bg-slate-700 text-slate-300"}`}>{ev.severity}</span></td>
+                </tr>
+              ))}
+              {sysmonEvents.length === 0 && <tr><td colSpan={6} className="py-8 text-center text-slate-500">No event log entries. Data populates as the agent sends heartbeats.</td></tr>}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {/* ============= MEMORY FORENSICS ============= */}
+      {activeTab === "memory" && (
+        <div className="space-y-4">
+          <div className="p-5 rounded-2xl bg-slate-900 border border-slate-800">
+            <div className="flex items-center justify-between mb-4">
+              <div className="flex items-center gap-3">
+                <div className="p-2 rounded-xl bg-red-500/10 border border-red-500/30 text-red-400"><MemoryStick className="w-5 h-5" /></div>
+                <div><h3 className="text-base font-bold text-white">Memory Forensics &amp; Process Injection Detector</h3><p className="text-xs text-slate-400">Detects RWX anonymous memory regions, process hollowing, injected shellcode</p></div>
+              </div>
+              <button onClick={handleMemoryScan} disabled={memoryScanLoading || !selectedEndpoint} className="px-4 py-2 rounded-lg bg-red-800 hover:bg-red-700 disabled:opacity-40 text-white text-xs font-semibold flex items-center gap-2">
+                {memoryScanLoading ? <RefreshCw className="w-3 h-3 animate-spin" /> : <Eye className="w-3 h-3" />} Trigger Scan
+              </button>
+            </div>
+            <table className="w-full text-xs">
+              <thead><tr className="border-b border-slate-700 text-slate-400 text-left">
+                <th className="py-2 px-2">PID</th><th className="py-2 px-2">Process</th><th className="py-2 px-2">Detection</th><th className="py-2 px-2">Confidence</th><th className="py-2 px-2">Severity</th><th className="py-2 px-2">Time</th>
+              </tr></thead>
+              <tbody>
+                {memoryFindings.map((f: any) => (
+                  <tr key={f.id} className="border-b border-slate-800 hover:bg-slate-800/40">
+                    <td className="py-2 px-2 font-mono text-slate-300">{f.pid || "-"}</td>
+                    <td className="py-2 px-2 text-white">{f.process_name}</td>
+                    <td className="py-2 px-2 text-red-300">{f.detection_type}</td>
+                    <td className="py-2 px-2">
+                      <div className="flex items-center gap-1">
+                        <div className="w-16 bg-slate-700 rounded-full h-1.5"><div className="bg-red-500 h-1.5 rounded-full" style={{ width: `${f.confidence}%` }} /></div>
+                        <span className="text-slate-300">{f.confidence}%</span>
+                      </div>
+                    </td>
+                    <td className="py-2 px-2"><span className={`px-2 py-0.5 rounded-full text-[10px] font-semibold ${f.severity === "critical" ? "bg-red-900/60 text-red-200" : f.severity === "high" ? "bg-orange-900/50 text-orange-300" : "bg-amber-900/50 text-amber-300"}`}>{f.severity}</span></td>
+                    <td className="py-2 px-2 text-slate-400 whitespace-nowrap">{new Date(f.detected_at).toLocaleString()}</td>
+                  </tr>
+                ))}
+                {memoryFindings.length === 0 && <tr><td colSpan={6} className="py-8 text-center text-slate-500">No memory findings. Trigger a scan to analyze active processes.</td></tr>}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {/* ============= DEFENDER ORCHESTRATOR ============= */}
+      {activeTab === "defender" && (
+        <div className="space-y-4">
+          <div className="p-5 rounded-2xl bg-slate-900 border border-slate-800">
+            <div className="flex items-center gap-3 mb-6">
+              <div className="p-2 rounded-xl bg-blue-500/10 border border-blue-500/30 text-blue-400"><ShieldCheck className="w-5 h-5" /></div>
+              <div><h3 className="text-base font-bold text-white">Windows Defender Cloud Orchestrator</h3><p className="text-xs text-slate-400">Remotely trigger scans, definition updates, and retrieve real-time Defender health</p></div>
+            </div>
+            {defenderStatus && (
+              <div className="grid grid-cols-2 gap-4 mb-6">
+                <div className="p-3 rounded-xl bg-slate-800 border border-slate-700">
+                  <div className="text-xs text-slate-400 mb-1">Defender Status</div>
+                  <div className="text-sm font-semibold text-white">{defenderStatus.defender_status}</div>
+                </div>
+                <div className="p-3 rounded-xl bg-slate-800 border border-slate-700">
+                  <div className="text-xs text-slate-400 mb-1">Last Heartbeat</div>
+                  <div className="text-sm text-slate-300">{defenderStatus.last_seen ? new Date(defenderStatus.last_seen).toLocaleString() : "-"}</div>
+                </div>
+              </div>
+            )}
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-4">
+              {[
+                { action: "QUICK_SCAN", label: "Quick Scan", icon: <Search className="w-5 h-5" />, color: "bg-cyan-700 hover:bg-cyan-600" },
+                { action: "FULL_SCAN", label: "Full Scan", icon: <HardDrive className="w-5 h-5" />, color: "bg-blue-700 hover:bg-blue-600" },
+                { action: "UPDATE_DEFINITIONS", label: "Update Definitions", icon: <Download className="w-5 h-5" />, color: "bg-purple-700 hover:bg-purple-600" },
+                { action: "GET_STATUS", label: "Get Status", icon: <Activity className="w-5 h-5" />, color: "bg-slate-700 hover:bg-slate-600" },
+              ].map(({ action, label, icon, color }) => (
+                <button key={action} onClick={() => handleDefenderAction(action)} disabled={defenderLoading || !selectedEndpoint}
+                  className={`${color} disabled:opacity-40 text-white rounded-xl p-4 flex flex-col items-center gap-2 text-xs font-semibold transition-colors`}>
+                  {defenderLoading ? <RefreshCw className="w-5 h-5 animate-spin" /> : icon}{label}
+                </button>
+              ))}
+            </div>
+            {defenderStatus?.defender_health && Object.keys(defenderStatus.defender_health).length > 0 && (
+              <div className="p-4 rounded-xl bg-slate-800 border border-slate-700">
+                <h4 className="text-xs font-semibold text-slate-300 mb-2">Defender Health Details</h4>
+                <div className="grid grid-cols-2 md:grid-cols-3 gap-2">
+                  {Object.entries(defenderStatus.defender_health).map(([k, v]: any) => (
+                    <div key={k} className="text-xs flex items-center justify-between gap-2 bg-slate-900 rounded-lg px-3 py-1.5">
+                      <span className="text-slate-400 capitalize">{k.replace(/_/g, " ")}</span>
+                      <span className={`font-semibold ${v === true ? "text-green-400" : v === false ? "text-red-400" : "text-slate-200"}`}>{String(v)}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* ============= PLAYBOOK BUILDER ============= */}
+      {activeTab === "playbooks" && (
+        <div className="space-y-4">
+          <div className="flex items-center justify-between">
+            <div>
+              <h3 className="text-base font-bold text-white">Automated Response Playbook Builder</h3>
+              <p className="text-xs text-slate-400 mt-0.5">No-code trigger → action rules evaluated on every EDR detection</p>
+            </div>
+            <button onClick={() => setShowPlaybookForm(true)} className="px-3 py-2 rounded-lg bg-cyan-700 hover:bg-cyan-600 text-white text-xs font-semibold flex items-center gap-1">
+              <Plus className="w-3.5 h-3.5" /> New Rule
+            </button>
+          </div>
+          {showPlaybookForm && (
+            <div className="p-4 rounded-2xl bg-slate-900 border border-cyan-800/60">
+              <h4 className="text-sm font-semibold text-white mb-3">Create Playbook Rule</h4>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                <div>
+                  <label className="text-xs text-slate-400 block mb-1">Rule Name</label>
+                  <input className="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white" value={newPlaybook.name} onChange={e => setNewPlaybook(p => ({ ...p, name: e.target.value }))} placeholder="e.g. Auto-Isolate on Ransomware" />
+                </div>
+                <div>
+                  <label className="text-xs text-slate-400 block mb-1">Description</label>
+                  <input className="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white" value={newPlaybook.description} onChange={e => setNewPlaybook(p => ({ ...p, description: e.target.value }))} />
+                </div>
+                <div>
+                  <label className="text-xs text-slate-400 block mb-1">Trigger Event</label>
+                  <select className="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white" value={newPlaybook.trigger_type} onChange={e => setNewPlaybook(p => ({ ...p, trigger_type: e.target.value }))}>
+                    {["RANSOMWARE_BURST","UNVERIFIED_TEMP_EXEC","MALICIOUS_IP_OUTBOUND","UNAUTHORIZED_USB","FIM_TAMPERING","PROCESS_INJECTION","LSASS_DUMP"].map(t => <option key={t} value={t}>{t}</option>)}
+                  </select>
+                </div>
+                <div>
+                  <label className="text-xs text-slate-400 block mb-1">Response Action</label>
+                  <select className="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white" value={newPlaybook.action_type} onChange={e => setNewPlaybook(p => ({ ...p, action_type: e.target.value }))}>
+                    {["ISOLATE_HOST","TERMINATE_PROCESS","QUARANTINE_FILE","BLOCK_IP","NOTIFY_SOC"].map(a => <option key={a} value={a}>{a}</option>)}
+                  </select>
+                </div>
+              </div>
+              <div className="flex gap-2 mt-3">
+                <button onClick={handleCreatePlaybook} disabled={playbookLoading || !newPlaybook.name} className="px-4 py-2 rounded-lg bg-cyan-700 hover:bg-cyan-600 disabled:opacity-40 text-white text-xs font-semibold">{playbookLoading ? "Creating..." : "Create Rule"}</button>
+                <button onClick={() => setShowPlaybookForm(false)} className="px-4 py-2 rounded-lg bg-slate-700 text-slate-300 text-xs font-semibold">Cancel</button>
+              </div>
+            </div>
+          )}
+          <div className="space-y-3">
+            {playbooks.map((rule: any) => (
+              <div key={rule.id} className="p-4 rounded-2xl bg-slate-900 border border-slate-800 flex items-center gap-4">
+                <div className="flex-1">
+                  <div className="flex items-center gap-2 mb-1">
+                    <span className="text-sm font-semibold text-white">{rule.name}</span>
+                    <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${rule.is_active ? "bg-green-900/50 text-green-300" : "bg-slate-700 text-slate-400"}`}>{rule.is_active ? "ACTIVE" : "DISABLED"}</span>
+                  </div>
+                  <div className="text-xs text-slate-400">{rule.description}</div>
+                  <div className="flex gap-3 mt-1 text-[11px]">
+                    <span className="text-amber-400">▶ {rule.trigger_type}</span><span className="text-slate-500">→</span>
+                    <span className="text-cyan-400">⚡ {rule.action_type}</span><span className="text-slate-500">· {rule.execution_count} executions</span>
+                  </div>
+                </div>
+                <div className="flex items-center gap-2 shrink-0">
+                  <button onClick={() => handleTogglePlaybook(rule.id)} className={`relative w-10 h-5 rounded-full transition-colors ${rule.is_active ? "bg-green-600" : "bg-slate-600"}`}>
+                    <div className={`absolute top-0.5 w-4 h-4 bg-white rounded-full shadow transition-transform ${rule.is_active ? "translate-x-5" : "translate-x-0.5"}`} />
+                  </button>
+                  <button onClick={() => handleDeletePlaybook(rule.id)} className="p-1.5 rounded-lg bg-red-900/40 hover:bg-red-800/60 text-red-400"><Trash2 className="w-3.5 h-3.5" /></button>
+                </div>
+              </div>
+            ))}
+            {playbooks.length === 0 && (
+              <div className="p-8 rounded-2xl bg-slate-900 border border-slate-800 border-dashed text-center">
+                <BookOpen className="w-8 h-8 text-slate-600 mx-auto mb-2" />
+                <p className="text-slate-500 text-sm">No playbook rules yet. Create your first automated response rule.</p>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* ============= SOFTWARE CVE AUDIT ============= */}
+      {activeTab === "software" && (
+        <div className="space-y-4">
+          <div className="flex items-center justify-between p-5 rounded-2xl bg-slate-900 border border-slate-800">
+            <div className="flex items-center gap-3">
+              <div className="p-2 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-400"><Package className="w-5 h-5" /></div>
+              <div><h3 className="text-base font-bold text-white">Software Vulnerability &amp; Patch Auditor</h3><p className="text-xs text-slate-400">Registry-sourced software inventory cross-referenced with CVE vulnerability database</p></div>
+            </div>
+            <button onClick={handleSoftwareAudit} disabled={softwareLoading || !selectedEndpoint} className="px-4 py-2 rounded-lg bg-amber-700 hover:bg-amber-600 disabled:opacity-40 text-white text-xs font-semibold flex items-center gap-2">
+              {softwareLoading ? <RefreshCw className="w-3 h-3 animate-spin" /> : <Search className="w-3 h-3" />} Collect Inventory
+            </button>
+          </div>
+          {softwareList.length > 0 && (
+            <div className="grid grid-cols-3 gap-4 text-xs">
+              <div className="p-3 rounded-xl bg-slate-900 border border-slate-800 text-center"><div className="text-2xl font-bold text-white">{softwareList.length}</div><div className="text-slate-400">Total Apps</div></div>
+              <div className="p-3 rounded-xl bg-red-950/50 border border-red-900/50 text-center"><div className="text-2xl font-bold text-red-300">{softwareList.filter((s: any) => s.cve_count > 0).length}</div><div className="text-slate-400">With CVEs</div></div>
+              <div className="p-3 rounded-xl bg-orange-950/50 border border-orange-900/50 text-center"><div className="text-2xl font-bold text-orange-300">{softwareList.reduce((a: number, s: any) => a + s.cve_count, 0)}</div><div className="text-slate-400">Total CVEs</div></div>
+            </div>
+          )}
+          <div className="p-4 rounded-2xl bg-slate-900 border border-slate-800">
+            <table className="w-full text-xs">
+              <thead><tr className="border-b border-slate-700 text-slate-400 text-left">
+                <th className="py-2 px-2">Application</th><th className="py-2 px-2">Version</th><th className="py-2 px-2">Publisher</th><th className="py-2 px-2">CVEs</th><th className="py-2 px-2">Risk</th><th className="py-2 px-2">Last Audited</th>
+              </tr></thead>
+              <tbody>
+                {softwareList.map((sw: any) => (
+                  <tr key={sw.id} className="border-b border-slate-800 hover:bg-slate-800/40">
+                    <td className="py-2 px-2 text-white font-medium max-w-xs truncate">{sw.display_name}</td>
+                    <td className="py-2 px-2 font-mono text-slate-300">{sw.version || "-"}</td>
+                    <td className="py-2 px-2 text-slate-400 max-w-xs truncate">{sw.publisher || "-"}</td>
+                    <td className="py-2 px-2">{sw.cve_count > 0 ? <span className="px-2 py-0.5 rounded-full bg-red-900/60 text-red-300 text-[10px] font-bold">{sw.cve_count} CVEs</span> : <span className="text-slate-500">None</span>}</td>
+                    <td className="py-2 px-2"><span className={`px-2 py-0.5 rounded-full text-[10px] font-semibold ${sw.risk_level === "critical" ? "bg-red-900/60 text-red-200" : sw.risk_level === "high" ? "bg-orange-900/50 text-orange-300" : sw.risk_level === "medium" ? "bg-amber-900/50 text-amber-300" : "bg-slate-700 text-slate-400"}`}>{sw.risk_level?.toUpperCase()}</span></td>
+                    <td className="py-2 px-2 text-slate-400 whitespace-nowrap">{new Date(sw.last_audited).toLocaleDateString()}</td>
+                  </tr>
+                ))}
+                {softwareList.length === 0 && <tr><td colSpan={6} className="py-8 text-center text-slate-500">No inventory yet. Click "Collect Inventory" to dispatch command to agent.</td></tr>}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
       {/* CONFIRM ISOLATION MODAL */}
       {confirmIsolate && (
         <div className="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
@@ -1579,3 +2127,4 @@ export const WindowsProtectionPage: React.FC = () => {
   );
 };
 export default WindowsProtectionPage;
+

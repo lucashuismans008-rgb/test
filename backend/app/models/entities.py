@@ -256,6 +256,9 @@ class Endpoint(Base):
     network_connections = relationship("NetworkConnectionRecord", back_populates="endpoint", cascade="all, delete-orphan")
     edr_detections = relationship("EDRDetection", back_populates="endpoint", cascade="all, delete-orphan")
     fim_baselines = relationship("FIMBaselineRecord", back_populates="endpoint", cascade="all, delete-orphan")
+    installed_software = relationship("InstalledSoftwareRecord", back_populates="endpoint", cascade="all, delete-orphan")
+    terminal_logs = relationship("TerminalSessionLog", back_populates="endpoint", cascade="all, delete-orphan")
+    yara_scans = relationship("YaraScanRecord", back_populates="endpoint", cascade="all, delete-orphan")
 
 class EndpointProcess(Base):
     __tablename__ = "endpoint_processes"
@@ -760,6 +763,75 @@ class FIMBaselineRecord(Base):
     approved_by = Column(String(255), nullable=True)
 
     endpoint = relationship("Endpoint", back_populates="fim_baselines")
+
+
+class EDRPlaybookRule(Base):
+    """Custom automated detection-and-response rules configured by SOC admins."""
+    __tablename__ = "edr_playbook_rules"
+
+    id = Column(Integer, primary_key=True, index=True)
+    organization_id = Column(Integer, ForeignKey("organizations.id"), nullable=False, index=True)
+    name = Column(String(255), nullable=False)
+    description = Column(Text, nullable=True)
+    trigger_type = Column(String(64), nullable=False)  # RANSOMWARE_BURST, UNVERIFIED_TEMP_EXEC, MALICIOUS_IP_OUTBOUND, UNAUTHORIZED_USB, FIM_TAMPERING
+    condition_config = Column(JSON, default=dict)
+    action_type = Column(String(64), nullable=False)   # ISOLATE_HOST, TERMINATE_PROCESS, QUARANTINE_FILE, BLOCK_IP, NOTIFY_SOC
+    is_active = Column(Boolean, default=True)
+    execution_count = Column(Integer, default=0)
+    last_triggered_at = Column(DateTime, nullable=True)
+    created_at = Column(DateTime, default=utc_now)
+
+
+class InstalledSoftwareRecord(Base):
+    """Inventory of software applications installed on endpoints correlated against CVE vulnerabilities."""
+    __tablename__ = "installed_software_records"
+
+    id = Column(Integer, primary_key=True, index=True)
+    endpoint_id = Column(Integer, ForeignKey("endpoints.id"), nullable=False, index=True)
+    organization_id = Column(Integer, ForeignKey("organizations.id"), nullable=False, index=True)
+    display_name = Column(String(255), nullable=False)
+    version = Column(String(64), nullable=True)
+    publisher = Column(String(255), nullable=True)
+    install_location = Column(String(512), nullable=True)
+    cve_count = Column(Integer, default=0)
+    cve_matches = Column(JSON, default=list)
+    risk_level = Column(Enum(SeverityLevel), default=SeverityLevel.LOW)
+    last_audited = Column(DateTime, default=utc_now)
+
+    endpoint = relationship("Endpoint", back_populates="installed_software")
+
+
+class TerminalSessionLog(Base):
+    """Audit log of interactive forensic terminal commands dispatched to Windows endpoints."""
+    __tablename__ = "terminal_session_logs"
+
+    id = Column(Integer, primary_key=True, index=True)
+    endpoint_id = Column(Integer, ForeignKey("endpoints.id"), nullable=False, index=True)
+    organization_id = Column(Integer, ForeignKey("organizations.id"), nullable=False, index=True)
+    user_email = Column(String(255), nullable=False)
+    command = Column(Text, nullable=False)
+    output = Column(Text, nullable=True)
+    status = Column(String(32), default="SUCCESS")  # SUCCESS, FAILED, TIMEOUT, BLOCKED
+    executed_at = Column(DateTime, default=utc_now)
+
+    endpoint = relationship("Endpoint", back_populates="terminal_logs")
+
+
+class YaraScanRecord(Base):
+    """Cryptographic signature and heuristic scan results using YARA rulesets."""
+    __tablename__ = "yara_scan_records"
+
+    id = Column(Integer, primary_key=True, index=True)
+    endpoint_id = Column(Integer, ForeignKey("endpoints.id"), nullable=False, index=True)
+    organization_id = Column(Integer, ForeignKey("organizations.id"), nullable=False, index=True)
+    target_path = Column(String(512), nullable=False)
+    rule_name = Column(String(128), nullable=False)
+    matches_count = Column(Integer, default=0)
+    findings = Column(JSON, default=list)
+    status = Column(String(32), default="CLEAN")  # CLEAN, THREAT_FOUND, ERROR
+    scanned_at = Column(DateTime, default=utc_now)
+
+    endpoint = relationship("Endpoint", back_populates="yara_scans")
 
 
 # ─────────────────────────── PHASE 6 MODELS ────────────────────────────────
