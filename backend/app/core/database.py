@@ -9,13 +9,24 @@ from app.core.config import settings
 
 logger = logging.getLogger("CyberGuard.Database")
 
+# Normalize DATABASE_URL for async drivers (asyncpg for postgres, aiosqlite for sqlite)
+raw_url = settings.DATABASE_URL
+if raw_url.startswith("postgresql://"):
+    db_url = raw_url.replace("postgresql://", "postgresql+asyncpg://", 1)
+elif raw_url.startswith("postgres://"):
+    db_url = raw_url.replace("postgres://", "postgresql+asyncpg://", 1)
+elif raw_url.startswith("sqlite://") and not raw_url.startswith("sqlite+aiosqlite://"):
+    db_url = raw_url.replace("sqlite://", "sqlite+aiosqlite://", 1)
+else:
+    db_url = raw_url
+
 # Engine configuration with sqlite or postgresql connection pooling
 engine_kwargs: Dict[str, Any] = {
     "echo": False,
     "future": True,
 }
 
-if settings.DATABASE_URL.startswith("sqlite"):
+if db_url.startswith("sqlite"):
     engine_kwargs["connect_args"] = {"check_same_thread": False}
 else:
     # PostgreSQL production connection pooling
@@ -26,7 +37,7 @@ else:
     engine_kwargs["pool_timeout"] = settings.DB_POOL_TIMEOUT
 
 engine = create_async_engine(
-    settings.DATABASE_URL,
+    db_url,
     **engine_kwargs
 )
 
@@ -58,7 +69,7 @@ async def init_db():
 
     # For existing SQLite databases: add columns that may be missing (safe no-op on PostgreSQL
     # because create_all already created the full schema from the model definitions above)
-    if settings.DATABASE_URL.startswith("sqlite"):
+    if db_url.startswith("sqlite"):
         async with engine.begin() as conn:
             for col_sql in [
                 "ALTER TABLE users ADD COLUMN must_change_password BOOLEAN DEFAULT 0",

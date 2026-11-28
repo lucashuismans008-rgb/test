@@ -25,8 +25,13 @@ async def lifespan(app: FastAPI):
 
     # Initialize database schemas and baseline seeds
     from app.core.database import init_db
-    await init_db()
-    await seed_initial_data()
+    try:
+        await init_db()
+        await seed_initial_data()
+        logger.info("Database schemas and seed data initialized successfully.")
+    except Exception as e:
+        logger.exception("CRITICAL: Failed to initialize database schemas during startup: %s", e)
+
     scheduler_task = asyncio.create_task(start_background_scheduler(AsyncSessionLocal))
     try:
         yield
