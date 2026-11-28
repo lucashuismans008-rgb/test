@@ -720,6 +720,172 @@ export const api = {
     return res.json();
   },
 
+  // ── Phase 8: Advanced Windows EDR & Autonomous Defense ──
+  async getEdrDetections(id: number) {
+    const res = await fetch(`${API_BASE}/endpoints/${id}/edr-detections`, { headers: getHeaders() });
+    if (!res.ok) throw new Error("Failed to fetch EDR detections");
+    return res.json();
+  },
+
+  async resolveEdrDetection(endpointId: number, detectionId: number, resolutionStatus: string = "RESOLVED", notes: string = "Resolved in SOC") {
+    const res = await fetch(`${API_BASE}/endpoints/${endpointId}/edr-detections/${detectionId}/resolve`, {
+      method: "POST",
+      headers: getHeaders(),
+      body: JSON.stringify({ resolution_status: resolutionStatus, notes })
+    });
+    if (!res.ok) throw new Error("Failed to resolve detection");
+    return res.json();
+  },
+
+  async getNetworkConnections(id: number) {
+    const res = await fetch(`${API_BASE}/endpoints/${id}/network-connections`, { headers: getHeaders() });
+    if (!res.ok) throw new Error("Failed to fetch network connections");
+    return res.json();
+  },
+
+  async blockIp(endpointId: number, remoteIp: string, reason: string = "Analyst block action") {
+    const res = await fetch(`${API_BASE}/endpoints/${endpointId}/network/block-ip`, {
+      method: "POST",
+      headers: getHeaders(),
+      body: JSON.stringify({ remote_ip: remoteIp, reason })
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.detail || "Failed to block IP");
+    }
+    return res.json();
+  },
+
+  async unblockIp(endpointId: number, remoteIp: string) {
+    const res = await fetch(`${API_BASE}/endpoints/${endpointId}/network/unblock-ip`, {
+      method: "POST",
+      headers: getHeaders(),
+      body: JSON.stringify({ remote_ip: remoteIp })
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.detail || "Failed to unblock IP");
+    }
+    return res.json();
+  },
+
+  async getQuarantinedFiles(id: number) {
+    const res = await fetch(`${API_BASE}/endpoints/${id}/quarantine`, { headers: getHeaders() });
+    if (!res.ok) throw new Error("Failed to fetch quarantined files");
+    return res.json();
+  },
+
+  async restoreQuarantinedFile(endpointId: number, quarantineId: number) {
+    const res = await fetch(`${API_BASE}/endpoints/${endpointId}/quarantine/${quarantineId}/restore`, {
+      method: "POST",
+      headers: getHeaders(),
+      body: JSON.stringify({ reason: "SOC Analyst approved restore" })
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.detail || "Failed to restore file");
+    }
+    return res.json();
+  },
+
+  async deleteQuarantinedFile(endpointId: number, quarantineId: number) {
+    const res = await fetch(`${API_BASE}/endpoints/${endpointId}/quarantine/${quarantineId}/delete`, {
+      method: "POST",
+      headers: getHeaders(),
+      body: JSON.stringify({ reason: "SOC Analyst permanent deletion" })
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.detail || "Failed to shred quarantined file");
+    }
+    return res.json();
+  },
+
+  async quarantineArbitraryFile(endpointId: number, filePath: string, reason: string = "SOC Manual Quarantine") {
+    const res = await fetch(`${API_BASE}/endpoints/${endpointId}/quarantine/isolate-file`, {
+      method: "POST",
+      headers: getHeaders(),
+      body: JSON.stringify({ file_path: filePath, reason })
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.detail || "Failed to quarantine file");
+    }
+    return res.json();
+  },
+
+  async getFimBaselines(id: number) {
+    const res = await fetch(`${API_BASE}/endpoints/${id}/fim-baselines`, { headers: getHeaders() });
+    if (!res.ok) throw new Error("Failed to fetch FIM baselines");
+    return res.json();
+  },
+
+  async approveFimBaseline(endpointId: number, baselineId: number) {
+    const res = await fetch(`${API_BASE}/endpoints/${endpointId}/fim-baselines/approve`, {
+      method: "POST",
+      headers: getHeaders(),
+      body: JSON.stringify({ baseline_id: baselineId })
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.detail || "Failed to approve FIM baseline");
+    }
+    return res.json();
+  },
+
+  async getEndpointProtectionStatus(id: number) {
+    const res = await fetch(`${API_BASE}/endpoints/${id}/protection-status`, { headers: getHeaders() });
+    if (!res.ok) throw new Error("Failed to fetch protection status");
+    return res.json();
+  },
+
+  async getEdrSecurityPolicies(endpointId?: number) {
+    const q = endpointId ? `?endpoint_id=${endpointId}` : "";
+    const res = await fetch(`${API_BASE}/endpoints/security-policies${q}`, { headers: getHeaders() });
+    if (!res.ok) throw new Error("Failed to fetch EDR security policies");
+    return res.json();
+  },
+
+  async updateEdrSecurityPolicies(payload: any, endpointId?: number) {
+    const q = endpointId ? `?endpoint_id=${endpointId}` : "";
+    const res = await fetch(`${API_BASE}/endpoints/security-policies${q}`, {
+      method: "PUT",
+      headers: getHeaders(),
+      body: JSON.stringify(payload)
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.detail || "Failed to update EDR security policies");
+    }
+    return res.json();
+  },
+
+  async terminateProcess(endpointId: number, pid: number, processName?: string, reason?: string) {
+    const res = await fetch(`${API_BASE}/endpoints/${endpointId}/terminate-process`, {
+      method: "POST",
+      headers: getHeaders(),
+      body: JSON.stringify({ pid, process_name: processName, reason: reason || "Terminated by SOC Analyst" })
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.detail || "Failed to terminate process");
+    }
+    return res.json();
+  },
+
+  async lookupThreatIntel(endpointId: number, queryType: string, value: string) {
+    const res = await fetch(`${API_BASE}/endpoints/${endpointId}/threat-intel/lookup`, {
+      method: "POST",
+      headers: getHeaders(),
+      body: JSON.stringify({ query_type: queryType, value })
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.detail || "Threat intel lookup failed");
+    }
+    return res.json();
+  },
+
   // ── Phase 7: Developer API & Portal ──
   async listApiKeys() {
     const res = await fetch(`${API_BASE}/developer/keys`, { headers: getHeaders() });

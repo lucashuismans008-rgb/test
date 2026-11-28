@@ -88,8 +88,8 @@ async def run_endpoint_health(db: AsyncSession, org_id: int) -> str:
     marked_offline = 0
     for ep in endpoints:
         last_seen = ep.last_seen
-        if last_seen and last_seen.tzinfo is None:
-            last_seen = last_seen.replace(tzinfo=timezone.utc)
+        if last_seen and last_seen.tzinfo is not None:
+            last_seen = last_seen.replace(tzinfo=None)
         if last_seen and last_seen < cutoff and ep.status != EndpointStatus.OFFLINE:
             ep.status = EndpointStatus.OFFLINE
             db.add(EndpointAlert(

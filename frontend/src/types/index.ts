@@ -109,7 +109,7 @@ export interface Endpoint {
   os_version?: string;
   ip_address?: string;
   mac_address?: string;
-  status: "Online" | "Offline" | "Warning";
+  status: "Online" | "Offline" | "Warning" | "Critical";
   defender_status: string;
   firewall_status: string;
   process_count: number;
@@ -118,7 +118,144 @@ export interface Endpoint {
   isolation_status?: boolean;
   defender_health?: Record<string, unknown>;
   firewall_profile_details?: Record<string, string>;
+  protection_status?: Record<string, unknown>;
+  blocked_ips?: string[];
   last_seen: string;
+}
+
+export interface EDRDetection {
+  id: number;
+  endpoint_id: number;
+  organization_id: number;
+  detection_type: string;
+  severity: "Critical" | "High" | "Medium" | "Low" | "Informational";
+  confidence: number;
+  title: string;
+  description: string;
+  evidence: Record<string, unknown>;
+  process_name?: string;
+  process_pid?: number;
+  process_path?: string;
+  process_cmdline?: string;
+  process_sha256?: string;
+  response_action_taken: string;
+  status: string;
+  detected_at: string;
+}
+
+export interface NetworkConnection {
+  id: number;
+  endpoint_id: number;
+  protocol: string;
+  local_ip?: string;
+  local_port?: number;
+  remote_ip: string;
+  remote_port?: number;
+  process_pid?: number;
+  process_name?: string;
+  state: string;
+  reputation: string;
+  risk_score: number;
+  is_blocked: boolean;
+  last_seen: string;
+}
+
+export interface QuarantinedFile {
+  id: number;
+  endpoint_id: number;
+  file_name: string;
+  original_path: string;
+  quarantine_path: string;
+  sha256: string;
+  file_size: number;
+  detection_reason: string;
+  status: "QUARANTINED" | "RESTORED" | "DELETED";
+  quarantined_at: string;
+  resolved_at?: string;
+  resolved_by?: string;
+}
+
+export interface FIMBaseline {
+  id: number;
+  endpoint_id: number;
+  file_path: string;
+  baseline_sha256: string;
+  current_sha256?: string;
+  status: string;
+  risk_level: string;
+  last_scanned: string;
+  approved_by?: string;
+}
+
+export interface EDRSecurityPolicy {
+  id: number;
+  organization_id: number;
+  endpoint_id?: number;
+  real_time_monitoring: boolean;
+  ransomware_shield: boolean;
+  process_protection: boolean;
+  network_protection: boolean;
+  usb_protection_mode: "ALLOW_ALL" | "BLOCK_ALL" | "ALLOW_AUTHORIZED_ONLY";
+  fim_enabled: boolean;
+  auto_isolation_threshold: "CRITICAL" | "HIGH" | "MANUAL_ONLY";
+  scan_interval_seconds: number;
+  updated_at: string;
+}
+
+export interface EndpointProtectionShields {
+  real_time_monitoring: boolean;
+  ransomware_shield: boolean;
+  process_protection: boolean;
+  network_protection: boolean;
+  usb_protection: boolean;
+  file_integrity: boolean;
+  windows_defender: boolean;
+  windows_firewall: boolean;
+  self_protection: boolean;
+}
+
+export interface EndpointProtectionStatus {
+  endpoint_id: number;
+  hostname: string;
+  status: string;
+  isolation_status: boolean;
+  risk_score: number;
+  last_seen: string;
+  shields: EndpointProtectionShields;
+  engine_details: {
+    agent_version: string;
+    offline_buffer_count: number;
+    active_honeypots: number;
+    blocked_ip_count: number;
+  };
+}
+
+export interface ThreatIntelResult {
+  query_type: string;
+  value: string;
+  reputation: string;
+  score: number;
+  details: Record<string, unknown>;
+  sources: string[];
+}
+
+export interface EndpointProcess {
+  id: number;
+  endpoint_id: number;
+  pid: number;
+  ppid?: number;
+  parent_name?: string;
+  name: string;
+  path?: string;
+  cmdline?: string;
+  sha256?: string;
+  signature_status?: string;
+  username?: string;
+  cpu_percent: number;
+  memory_mb: number;
+  is_suspicious: boolean;
+  anomaly_type?: string;
+  flags?: string;
 }
 
 export interface Incident {

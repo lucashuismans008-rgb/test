@@ -159,3 +159,149 @@ class AIAssistantResponse(BaseModel):
     recommended_actions: List[Dict[str, Any]] = []
     requires_human_approval: bool = False
     provider: Optional[str] = "heuristic"
+
+
+# ─────────────────────────── WINDOWS EDR SCHEMAS ───────────────────────────
+
+class QuarantinedFileResponse(BaseModel):
+    id: int
+    endpoint_id: int
+    organization_id: int
+    file_name: str
+    original_path: str
+    quarantine_path: str
+    sha256: str
+    file_size: int
+    detection_reason: str
+    status: str
+    quarantined_at: datetime
+    resolved_at: Optional[datetime] = None
+    resolved_by: Optional[str] = None
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class QuarantineActionRequest(BaseModel):
+    reason: Optional[str] = "SOC Analyst action"
+
+
+class NetworkConnectionResponse(BaseModel):
+    id: int
+    endpoint_id: int
+    organization_id: int
+    protocol: str
+    local_ip: Optional[str] = None
+    local_port: Optional[int] = None
+    remote_ip: str
+    remote_port: Optional[int] = None
+    process_pid: Optional[int] = None
+    process_name: Optional[str] = None
+    state: str
+    reputation: str
+    risk_score: float
+    is_blocked: bool
+    last_seen: datetime
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class NetworkBlockRequest(BaseModel):
+    remote_ip: str
+    direction: Optional[str] = "outbound"
+    reason: Optional[str] = "EDR Autonomous Defense / Analyst Block"
+
+
+class EDRDetectionResponse(BaseModel):
+    id: int
+    endpoint_id: int
+    organization_id: int
+    detection_type: str
+    severity: SeverityLevel
+    confidence: int
+    title: str
+    description: str
+    evidence: Dict[str, Any] = {}
+    process_name: Optional[str] = None
+    process_pid: Optional[int] = None
+    process_path: Optional[str] = None
+    process_cmdline: Optional[str] = None
+    process_sha256: Optional[str] = None
+    response_action_taken: str
+    status: str
+    detected_at: datetime
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class EDRDetectionResolveRequest(BaseModel):
+    resolution_status: str = "RESOLVED"  # RESOLVED, FALSE_POSITIVE, SUPPRESSED
+    notes: Optional[str] = "Resolved by SOC Analyst"
+
+
+class EDRSecurityPolicyResponse(BaseModel):
+    id: int
+    organization_id: int
+    endpoint_id: Optional[int] = None
+    real_time_monitoring: bool
+    ransomware_shield: bool
+    process_protection: bool
+    network_protection: bool
+    usb_protection_mode: str
+    fim_enabled: bool
+    auto_isolation_threshold: str
+    scan_interval_seconds: int
+    updated_at: datetime
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class EDRSecurityPolicyUpdate(BaseModel):
+    real_time_monitoring: Optional[bool] = None
+    ransomware_shield: Optional[bool] = None
+    process_protection: Optional[bool] = None
+    network_protection: Optional[bool] = None
+    usb_protection_mode: Optional[str] = None
+    fim_enabled: Optional[bool] = None
+    auto_isolation_threshold: Optional[str] = None
+    scan_interval_seconds: Optional[int] = None
+
+
+class FIMBaselineResponse(BaseModel):
+    id: int
+    endpoint_id: int
+    organization_id: int
+    file_path: str
+    baseline_sha256: str
+    current_sha256: Optional[str] = None
+    status: str
+    risk_level: SeverityLevel
+    last_scanned: datetime
+    approved_by: Optional[str] = None
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class FIMApproveRequest(BaseModel):
+    baseline_id: int
+    approved_by: Optional[str] = "SOC Admin"
+
+
+class ProcessTerminateRequest(BaseModel):
+    pid: int
+    process_name: Optional[str] = None
+    reason: Optional[str] = "EDR Behavioral Violation Termination"
+
+
+class ThreatIntelLookupRequest(BaseModel):
+    query_type: str  # sha256, ip, domain
+    value: str
+
+
+class ThreatIntelLookupResponse(BaseModel):
+    query_type: str
+    value: str
+    reputation: str  # CLEAN, SUSPICIOUS, MALICIOUS, UNKNOWN
+    score: int  # 0 to 100
+    details: Dict[str, Any] = {}
+    sources: List[str] = []
+

@@ -3,5 +3,8 @@
   "registration_token": "cg-win-agent-token-alpha",
   "heartbeat_interval_seconds": 30,
   "enable_process_monitoring": true,
-  "enable_security_checks": true
+  "enable_security_checks": true,
+  "endpoint_id": 1,
+  "device_id": "2576ec8c-9f02-4f00-a96b-61b51ea0395e",
+  "agent_auth_token": "96c5347966d0e42126965746daf7d623232d017e368ef8441d9a0d2504f92cb0"
 }

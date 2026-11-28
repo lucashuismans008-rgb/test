@@ -239,6 +239,8 @@ class Endpoint(Base):
     registration_token = Column(String(128), nullable=True)
     risk_score = Column(Float, default=15.0)
     isolation_status = Column(Boolean, default=False)
+    protection_status = Column(JSON, default=dict)
+    blocked_ips = Column(JSON, default=list)
     defender_health = Column(JSON, default=dict)
     firewall_profile_details = Column(JSON, default=dict)
     last_seen = Column(DateTime, default=utc_now)
@@ -250,6 +252,10 @@ class Endpoint(Base):
     fim_records = relationship("FileIntegrityRecord", back_populates="endpoint", cascade="all, delete-orphan")
     timeline_events = relationship("EndpointTimelineEvent", back_populates="endpoint", cascade="all, delete-orphan")
     usb_events = relationship("USBDeviceEvent", back_populates="endpoint", cascade="all, delete-orphan")
+    quarantined_files = relationship("QuarantinedFile", back_populates="endpoint", cascade="all, delete-orphan")
+    network_connections = relationship("NetworkConnectionRecord", back_populates="endpoint", cascade="all, delete-orphan")
+    edr_detections = relationship("EDRDetection", back_populates="endpoint", cascade="all, delete-orphan")
+    fim_baselines = relationship("FIMBaselineRecord", back_populates="endpoint", cascade="all, delete-orphan")
 
 class EndpointProcess(Base):
     __tablename__ = "endpoint_processes"
@@ -261,6 +267,9 @@ class EndpointProcess(Base):
     parent_name = Column(String(255), nullable=True)
     name = Column(String(255), nullable=False)
     path = Column(String(512), nullable=True)
+    cmdline = Column(Text, nullable=True)
+    sha256 = Column(String(64), nullable=True)
+    signature_status = Column(String(64), default="UNSIGNED")
     username = Column(String(128), nullable=True)
     cpu_percent = Column(Float, default=0.0)
     memory_mb = Column(Float, default=0.0)
@@ -646,6 +655,111 @@ class EnrollmentToken(Base):
     enrolled_hostname = Column(String(255), nullable=True)
     enrolled_endpoint_id = Column(Integer, ForeignKey("endpoints.id"), nullable=True)
     created_at = Column(DateTime, default=utc_now)
+
+
+class QuarantinedFile(Base):
+    """Securely quarantined files isolated by the Windows EDR agent or SOC."""
+    __tablename__ = "quarantined_files"
+
+    id = Column(Integer, primary_key=True, index=True)
+    endpoint_id = Column(Integer, ForeignKey("endpoints.id"), nullable=False, index=True)
+    organization_id = Column(Integer, ForeignKey("organizations.id"), nullable=False, index=True)
+    file_name = Column(String(255), nullable=False)
+    original_path = Column(String(512), nullable=False)
+    quarantine_path = Column(String(512), nullable=False)
+    sha256 = Column(String(64), nullable=False, index=True)
+    file_size = Column(Integer, default=0)
+    detection_reason = Column(Text, nullable=False)
+    status = Column(String(32), default="QUARANTINED")  # QUARANTINED, RESTORED, DELETED
+    quarantined_at = Column(DateTime, default=utc_now)
+    resolved_at = Column(DateTime, nullable=True)
+    resolved_by = Column(String(255), nullable=True)
+
+    endpoint = relationship("Endpoint", back_populates="quarantined_files")
+
+
+class NetworkConnectionRecord(Base):
+    """Active live network connections monitored on endpoints."""
+    __tablename__ = "network_connection_records"
+
+    id = Column(Integer, primary_key=True, index=True)
+    endpoint_id = Column(Integer, ForeignKey("endpoints.id"), nullable=False, index=True)
+    organization_id = Column(Integer, ForeignKey("organizations.id"), nullable=False, index=True)
+    protocol = Column(String(16), default="TCP")
+    local_ip = Column(String(64), nullable=True)
+    local_port = Column(Integer, nullable=True)
+    remote_ip = Column(String(64), nullable=False, index=True)
+    remote_port = Column(Integer, nullable=True)
+    process_pid = Column(Integer, nullable=True)
+    process_name = Column(String(255), nullable=True)
+    state = Column(String(32), default="ESTABLISHED")
+    reputation = Column(String(32), default="UNKNOWN")  # CLEAN, SUSPICIOUS, MALICIOUS, UNKNOWN
+    risk_score = Column(Float, default=0.0)
+    is_blocked = Column(Boolean, default=False)
+    last_seen = Column(DateTime, default=utc_now)
+
+    endpoint = relationship("Endpoint", back_populates="network_connections")
+
+
+class EDRDetection(Base):
+    """High-fidelity EDR behavioral and signature detections."""
+    __tablename__ = "edr_detections"
+
+    id = Column(Integer, primary_key=True, index=True)
+    endpoint_id = Column(Integer, ForeignKey("endpoints.id"), nullable=False, index=True)
+    organization_id = Column(Integer, ForeignKey("organizations.id"), nullable=False, index=True)
+    detection_type = Column(String(64), nullable=False)  # RANSOMWARE, PROCESS_HOLLOWING, SCRATCH_DIR_EXEC, MIMIKATZ, SUSPICIOUS_CHILD, RECOVERY_TAMPERING, PORT_SCAN, FIM_ALTERATION
+    severity = Column(Enum(SeverityLevel), default=SeverityLevel.HIGH)
+    confidence = Column(Integer, default=85)
+    title = Column(String(255), nullable=False)
+    description = Column(Text, nullable=False)
+    evidence = Column(JSON, default=dict)
+    process_name = Column(String(255), nullable=True)
+    process_pid = Column(Integer, nullable=True)
+    process_path = Column(String(512), nullable=True)
+    process_cmdline = Column(Text, nullable=True)
+    process_sha256 = Column(String(64), nullable=True)
+    response_action_taken = Column(String(128), default="LOGGED")  # TERMINATED, ISOLATED, BLOCKED, QUARANTINED, LOGGED
+    status = Column(String(32), default="NEW")  # NEW, INVESTIGATING, CONTAINED, RESOLVED, FALSE_POSITIVE
+    detected_at = Column(DateTime, default=utc_now, index=True)
+
+    endpoint = relationship("Endpoint", back_populates="edr_detections")
+
+
+class EDRSecurityPolicy(Base):
+    """Centralized policy configuration for endpoint real-time defense modules."""
+    __tablename__ = "edr_security_policies"
+
+    id = Column(Integer, primary_key=True, index=True)
+    organization_id = Column(Integer, ForeignKey("organizations.id"), nullable=False, index=True)
+    endpoint_id = Column(Integer, ForeignKey("endpoints.id"), nullable=True, index=True)  # Null = Org-wide default
+    real_time_monitoring = Column(Boolean, default=True)
+    ransomware_shield = Column(Boolean, default=True)
+    process_protection = Column(Boolean, default=True)
+    network_protection = Column(Boolean, default=True)
+    usb_protection_mode = Column(String(32), default="ALLOW_ALL")  # ALLOW_ALL, BLOCK_ALL, ALLOW_AUTHORIZED_ONLY
+    fim_enabled = Column(Boolean, default=True)
+    auto_isolation_threshold = Column(String(32), default="HIGH")  # CRITICAL, HIGH, MANUAL_ONLY
+    scan_interval_seconds = Column(Integer, default=30)
+    updated_at = Column(DateTime, default=utc_now, onupdate=utc_now)
+
+
+class FIMBaselineRecord(Base):
+    """Persistent File Integrity Monitoring baseline and modification records."""
+    __tablename__ = "fim_baseline_records"
+
+    id = Column(Integer, primary_key=True, index=True)
+    endpoint_id = Column(Integer, ForeignKey("endpoints.id"), nullable=False, index=True)
+    organization_id = Column(Integer, ForeignKey("organizations.id"), nullable=False, index=True)
+    file_path = Column(String(512), nullable=False)
+    baseline_sha256 = Column(String(64), nullable=False)
+    current_sha256 = Column(String(64), nullable=True)
+    status = Column(String(32), default="CLEAN")  # CLEAN, MODIFIED, MISSING, SUSPICIOUS
+    risk_level = Column(Enum(SeverityLevel), default=SeverityLevel.LOW)
+    last_scanned = Column(DateTime, default=utc_now)
+    approved_by = Column(String(255), nullable=True)
+
+    endpoint = relationship("Endpoint", back_populates="fim_baselines")
 
 
 # ─────────────────────────── PHASE 6 MODELS ────────────────────────────────
