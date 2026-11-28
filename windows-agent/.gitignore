@@ -1,0 +1,5 @@
+__pycache__/
+*.pyc
+data/quarantine/*.cgq
+data/quarantine/quarantine_audit.log
+data/hash_cache.json

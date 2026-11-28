@@ -1322,6 +1322,24 @@ class CyberGuardAgent:
                     software = get_installed_software()
                     self._pending_software = software
                     result = f"Software inventory collected: {len(software)} applications."
+                elif command_type == "ANTIVIRUS_SCAN":
+                    try:
+                        from app.detection.scanner import antivirus_scanner
+                        stype = payload.get("scan_type", "QUICK_SCAN")
+                        spath = payload.get("target_path")
+                        summary = antivirus_scanner.run_scan(stype, spath)
+                        result = json.dumps(summary.to_dict())
+                        success = summary.status == "COMPLETED"
+                    except Exception as ex:
+                        result = f"Antivirus scan error: {ex}"
+                        success = False
+                elif command_type == "UPDATE_SIGNATURES":
+                    try:
+                        from app.detection.signatures import signature_engine
+                        signature_engine.load_signature_packages()
+                        result = f"Signatures refreshed. Active hashes: {len(signature_engine.malicious_hashes)}"
+                    except Exception as ex:
+                        result = f"Signature update notice: {ex}"
                 else:
                     result = f"Unknown command '{command_type}' — skipped."
             except Exception as e:
