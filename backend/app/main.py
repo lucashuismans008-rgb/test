@@ -114,5 +114,6 @@ async def health_check():
         "status": "healthy",
         "service": settings.PROJECT_NAME,
         "mode": "Enterprise SOC",
+        "build": "3d604ff",
         "security_features": ["Argon2", "SSRF Protected", "Rate Limited", "Tenant Isolated"]
     }
