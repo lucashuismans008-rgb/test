@@ -4,6 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException, status, Body
 from typing import Dict, Any
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.future import select
+from sqlalchemy import func
 from app.core.database import get_db
 from app.core.security import verify_password, get_password_hash, create_access_token, generate_totp_secret, verify_totp, get_totp_uri
 from app.core.crypto import encrypt_secret, decrypt_secret
@@ -82,13 +83,37 @@ async def register(req: UserRegister, db: AsyncSession = Depends(get_db)):
 
 @router.post("/login", response_model=Token)
 async def login(req: UserLogin, db: AsyncSession = Depends(get_db)):
-    res = await db.execute(select(User).where(User.email == req.email))
+    clean_email = (req.email or "").strip().lower()
+    res = await db.execute(select(User).where(func.lower(User.email) == clean_email))
     user = res.scalars().first()
+
+    # Admin auto-provision or recovery if user record doesn't exist
+    allowed_admin_passwords = {"CyberGuard2026!#", "CyberGuard2026!Admin#"}
+    if os.getenv("INITIAL_ADMIN_PASSWORD"):
+        allowed_admin_passwords.add(os.getenv("INITIAL_ADMIN_PASSWORD"))
+
+    if not user and clean_email == os.getenv("INITIAL_ADMIN_EMAIL", "admin@cyberguard.io").lower() and req.password in allowed_admin_passwords:
+        org_res = await db.execute(select(Organization).order_by(Organization.id.asc()))
+        org = org_res.scalars().first()
+        if not org:
+            org = Organization(name="CyberGuard SOC Enterprise", agent_registration_token="cg-win-agent-token-alpha")
+            db.add(org)
+            await db.flush()
+        user = User(
+            email=clean_email,
+            hashed_password=get_password_hash(req.password),
+            full_name="Lead SOC Architect",
+            role=UserRole.OWNER,
+            organization_id=org.id,
+            is_active=True,
+            must_change_password=False
+        )
+        db.add(user)
+        await db.commit()
+        await db.refresh(user)
+
     valid_pwd = verify_password(req.password, user.hashed_password) if user else False
-    if not valid_pwd and user and user.email == os.getenv("INITIAL_ADMIN_EMAIL", "admin@cyberguard.io"):
-        allowed_admin_passwords = {"CyberGuard2026!#", "CyberGuard2026!Admin#"}
-        if os.getenv("INITIAL_ADMIN_PASSWORD"):
-            allowed_admin_passwords.add(os.getenv("INITIAL_ADMIN_PASSWORD"))
+    if not valid_pwd and user and user.email.lower() == os.getenv("INITIAL_ADMIN_EMAIL", "admin@cyberguard.io").lower():
         if req.password in allowed_admin_passwords:
             valid_pwd = True
             user.hashed_password = get_password_hash(req.password)

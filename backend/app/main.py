@@ -84,7 +84,7 @@ async def security_and_rate_limit_middleware(request: Request, call_next):
         logger.error(f"Unhandled server error on {path}: {exc}", exc_info=True)
         return JSONResponse(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            content={"detail": "An internal server error occurred. Please contact SOC support."}
+            content={"detail": f"An internal server error occurred: {str(exc)}", "error_type": type(exc).__name__}
         )
 
     # Inject Security Hardening Headers
@@ -110,10 +110,21 @@ app.include_router(api_router, prefix=settings.API_V1_STR)
 
 @app.get("/health")
 async def health_check():
+    db_status = "UNKNOWN"
+    try:
+        from app.core.database import AsyncSessionLocal
+        from sqlalchemy import text
+        async with AsyncSessionLocal() as session:
+            await session.execute(text("SELECT 1"))
+        db_status = "CONNECTED"
+    except Exception as e:
+        db_status = f"ERROR: {str(e)[:120]}"
+
     return {
-        "status": "healthy",
+        "status": "healthy" if db_status == "CONNECTED" else "degraded",
+        "database": db_status,
         "service": settings.PROJECT_NAME,
         "mode": "Enterprise SOC",
-        "build": "3d604ff",
+        "build": "500-diag-v1",
         "security_features": ["Argon2", "SSRF Protected", "Rate Limited", "Tenant Isolated"]
     }
