@@ -14,6 +14,8 @@ public partial class App : System.Windows.Application
 {
     public static SystemTrayManager TrayManager { get; } = new();
     public static AlertClient       AlertClient  { get; } = new();
+    private static readonly AlertDeduplicator UiDeduplicator = new(TimeSpan.FromMinutes(15));
+    private static ThreatAlertWindow? _currentActiveAlertWindow;
 
     protected override void OnStartup(StartupEventArgs e)
     {
@@ -43,6 +45,19 @@ public partial class App : System.Windows.Application
 
     public static void ShowThreatAlert(AlertMessage alert)
     {
+        // 1. Strictly deduplicate: suppress any repeated alert for this file/threat within 15 minutes
+        if (UiDeduplicator.IsDuplicate(alert))
+        {
+            return;
+        }
+
+        // 2. Prevent popup spam: if an alert window is already open, do not stack another window
+        if (_currentActiveAlertWindow != null && _currentActiveAlertWindow.IsLoaded)
+        {
+            TrayManager.SetStatus($"Threat Blocked: {alert.FileName}");
+            return;
+        }
+
         var window = new ThreatAlertWindow(alert, async response =>
         {
             // Send user action back to service via Named Pipe
@@ -53,9 +68,16 @@ public partial class App : System.Windows.Application
             TrayManager.SetStatus($"{action}: {alert.FileName}");
         });
 
+        _currentActiveAlertWindow = window;
+        window.Closed += (_, _) =>
+        {
+            if (_currentActiveAlertWindow == window)
+                _currentActiveAlertWindow = null;
+        };
+
         window.Show();
 
-        // Fallback balloon tip in case popup fails
+        // Fallback balloon tip only in case popup fails to activate
         try { window.Activate(); }
         catch
         {

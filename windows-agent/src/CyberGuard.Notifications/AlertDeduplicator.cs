@@ -6,7 +6,7 @@ using System.Text;
 namespace CyberGuard.Notifications
 {
     /// <summary>
-    /// Prevents repeated popups for the same threat within a 60-second deduplication window.
+    /// Prevents repeated popups for the same threat (15-minute suppression window).
     /// </summary>
     public class AlertDeduplicator
     {
@@ -15,7 +15,8 @@ namespace CyberGuard.Notifications
 
         public AlertDeduplicator(TimeSpan? window = null)
         {
-            _window = window ?? TimeSpan.FromSeconds(60);
+            // Default 15 minutes suppression to prevent any popup spam
+            _window = window ?? TimeSpan.FromMinutes(15);
         }
 
         /// <summary>
@@ -31,19 +32,29 @@ namespace CyberGuard.Notifications
 
             _seen[key] = now;
 
-            // Prune stale entries periodically
+            // Prune stale entries
             foreach (var entry in _seen)
+            {
                 if ((now - entry.Value) >= _window)
                     _seen.TryRemove(entry.Key, out _);
+            }
 
             return false;
         }
 
         private static string ComputeKey(AlertMessage alert)
         {
-            var raw = $"{alert.Sha256}|{alert.FilePath}|{alert.ThreatName}";
-            var hash = SHA256.HashData(Encoding.UTF8.GetBytes(raw));
-            return Convert.ToHexString(hash)[..16];
+            // Normalize path/filename and threat name for robust matching even if path casing differs
+            string fileIdentifier = !string.IsNullOrWhiteSpace(alert.FileName)
+                ? alert.FileName.Trim().ToLowerInvariant()
+                : System.IO.Path.GetFileName(alert.FilePath ?? string.Empty).Trim().ToLowerInvariant();
+
+            string threat = (alert.ThreatName ?? string.Empty).Trim().ToLowerInvariant();
+            string hash = (alert.Sha256 ?? string.Empty).Trim().ToLowerInvariant();
+
+            var raw = $"{fileIdentifier}|{threat}|{hash}";
+            var hashBytes = SHA256.HashData(Encoding.UTF8.GetBytes(raw));
+            return Convert.ToHexString(hashBytes)[..16];
         }
     }
 }

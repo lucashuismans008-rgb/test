@@ -13,7 +13,8 @@ namespace CyberGuard.RealTimeProtection
         private readonly IScannerEngine _scanner;
         private readonly IQuarantineVault _quarantine;
         private readonly List<FileSystemWatcher> _watchers = new();
-        private readonly ConcurrentDictionary<string, DateTime> _recentlyProcessed = new();
+        private readonly ConcurrentDictionary<string, DateTime> _recentlyProcessed = new(StringComparer.OrdinalIgnoreCase);
+        private readonly ConcurrentDictionary<string, DateTime> _quarantinedOrBlocked = new(StringComparer.OrdinalIgnoreCase);
         private readonly Timer _cleanupTimer;
         private bool _isRunning;
 
@@ -88,11 +89,15 @@ namespace CyberGuard.RealTimeProtection
 
         private void QueueScan(string filePath)
         {
-            // Debounce within 1.5 seconds
+            // If this file has already been flagged/quarantined recently, suppress to prevent notification spam
+            if (_quarantinedOrBlocked.ContainsKey(filePath))
+                return;
+
+            // Debounce within 3 seconds
             DateTime now = DateTime.UtcNow;
             if (_recentlyProcessed.TryGetValue(filePath, out var lastTime))
             {
-                if ((now - lastTime).TotalMilliseconds < 1500)
+                if ((now - lastTime).TotalSeconds < 3)
                     return;
             }
             _recentlyProcessed[filePath] = now;
@@ -108,6 +113,9 @@ namespace CyberGuard.RealTimeProtection
                     var threat = await _scanner.ScanFileAsync(filePath);
                     if (threat != null)
                     {
+                        // Mark as quarantined/blocked immediately so subsequent events are silenced
+                        _quarantinedOrBlocked[filePath] = DateTime.UtcNow;
+
                         // Quarantine immediately
                         try
                         {
@@ -128,12 +136,21 @@ namespace CyberGuard.RealTimeProtection
 
         private void CleanCache()
         {
-            var cutoff = DateTime.UtcNow.AddMinutes(-5);
+            var cutoffRecent = DateTime.UtcNow.AddMinutes(-5);
             foreach (var kvp in _recentlyProcessed)
             {
-                if (kvp.Value < cutoff)
+                if (kvp.Value < cutoffRecent)
                 {
                     _recentlyProcessed.TryRemove(kvp.Key, out _);
+                }
+            }
+
+            var cutoffBlocked = DateTime.UtcNow.AddHours(-1);
+            foreach (var kvp in _quarantinedOrBlocked)
+            {
+                if (kvp.Value < cutoffBlocked)
+                {
+                    _quarantinedOrBlocked.TryRemove(kvp.Key, out _);
                 }
             }
         }

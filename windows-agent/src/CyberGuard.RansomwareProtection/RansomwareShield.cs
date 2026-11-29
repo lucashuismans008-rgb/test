@@ -15,6 +15,7 @@ namespace CyberGuard.RansomwareProtection
         private readonly List<FileSystemWatcher> _watchers = new();
         private readonly ConcurrentQueue<DateTime> _recentModifications = new();
         private readonly object _lock = new();
+        private DateTime _lastBurstAlert = DateTime.MinValue;
         private bool _isRunning;
 
         public event EventHandler<ThreatDetectionRecord>? ThreatDetected;
@@ -137,9 +138,10 @@ namespace CyberGuard.RansomwareProtection
                 _recentModifications.TryDequeue(out _);
             }
 
-            // Burst check: > 15 file operations in 3 seconds
-            if (_recentModifications.Count > 15)
+            // Burst check: > 15 file operations in 3 seconds (with 5-minute cooldown to prevent spam)
+            if (_recentModifications.Count > 15 && (now - _lastBurstAlert).TotalMinutes >= 5)
             {
+                _lastBurstAlert = now;
                 var threat = new ThreatDetectionRecord
                 {
                     FilePath = "C:\\Windows\\System32\\ntdll.dll",
