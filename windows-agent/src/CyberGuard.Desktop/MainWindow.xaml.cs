@@ -15,6 +15,7 @@ using CyberGuard.RansomwareProtection;
 using CyberGuard.SOCConnector;
 using Button = System.Windows.Controls.Button;
 using Brushes = System.Windows.Media.Brushes;
+using Brush = System.Windows.Media.Brush;
 using Color = System.Windows.Media.Color;
 using OpenFileDialog = Microsoft.Win32.OpenFileDialog;
 using MessageBox = System.Windows.MessageBox;
@@ -54,7 +55,38 @@ namespace CyberGuard.Desktop
             _realtime.Start();
             _ransomware.Start();
 
+            ChkRealTime.Checked += (_, _) => UpdateProtectionStatus();
+            ChkRealTime.Unchecked += (_, _) => UpdateProtectionStatus();
+            ChkRansomShield.Checked += (_, _) => UpdateProtectionStatus();
+            ChkRansomShield.Unchecked += (_, _) => UpdateProtectionStatus();
+            ChkCooperativeDefender.Checked += (_, _) => UpdateProtectionStatus();
+            ChkCooperativeDefender.Unchecked += (_, _) => UpdateProtectionStatus();
+
             LoadQuarantineAsync();
+        }
+
+        private void UpdateProtectionStatus()
+        {
+            if (ChkRealTime.IsChecked != true || ChkRansomShield.IsChecked != true)
+            {
+                TxtHeroStatus.Text = "PARTIALLY PROTECTED";
+                if (TryFindResource("BrushWarningAmber") is Brush warnBrush)
+                    TxtHeroStatus.Foreground = warnBrush;
+                TxtHeroSubtext.Text = "One or more real-time protection shields are currently disabled.";
+            }
+            else if (_posture.ActiveThreatsCount > 0)
+            {
+                TxtHeroStatus.Text = "ATTENTION REQUIRED";
+                if (TryFindResource("BrushDangerRed") is Brush dangerBrush)
+                    TxtHeroStatus.Foreground = dangerBrush;
+            }
+            else
+            {
+                TxtHeroStatus.Text = "PROTECTED";
+                if (TryFindResource("BrushCyberPurple") is Brush purpleBrush)
+                    TxtHeroStatus.Foreground = purpleBrush;
+                TxtHeroSubtext.Text = "AI Engine & Behavioral Shields are actively protecting your system.";
+            }
         }
 
         private void OnThreatDetected(object? sender, ThreatDetectionRecord threat)
@@ -63,6 +95,10 @@ namespace CyberGuard.Desktop
             {
                 _posture.ActiveThreatsCount++;
                 TxtThreatCount.Text = _posture.ActiveThreatsCount.ToString();
+                TxtHeroStatus.Text = "ATTENTION REQUIRED";
+                if (TryFindResource("BrushDangerRed") is Brush dangerBrush)
+                    TxtHeroStatus.Foreground = dangerBrush;
+                TxtHeroSubtext.Text = $"Threat intercepted: {threat.ThreatName} ({threat.Severity}). Quarantined to vault.";
                 _threatLog.Insert(0, $"[{DateTime.Now:HH:mm:ss}] ⚠️ {threat.ThreatName} intercepted in {threat.FilePath} ({threat.Severity})");
                 LoadQuarantineAsync();
             });
@@ -83,16 +119,18 @@ namespace CyberGuard.Desktop
         {
             if (sender is Button btn && btn.Tag is string tag)
             {
-                // Reset nav button backgrounds
-                BtnNavOverview.Background = Brushes.Transparent;
-                BtnNavScanner.Background = Brushes.Transparent;
-                BtnNavRealtime.Background = Brushes.Transparent;
-                BtnNavRansomware.Background = Brushes.Transparent;
-                BtnNavQuarantine.Background = Brushes.Transparent;
-                BtnNavThreats.Background = Brushes.Transparent;
-                BtnNavSoc.Background = Brushes.Transparent;
+                var activeStyle = (Style)FindResource("NavButtonActiveStyle");
+                var inactiveStyle = (Style)FindResource("NavButtonStyle");
 
-                btn.Background = new SolidColorBrush(Color.FromRgb(37, 99, 235));
+                BtnNavOverview.Style = inactiveStyle;
+                BtnNavScanner.Style = inactiveStyle;
+                BtnNavRealtime.Style = inactiveStyle;
+                BtnNavRansomware.Style = inactiveStyle;
+                BtnNavQuarantine.Style = inactiveStyle;
+                BtnNavThreats.Style = inactiveStyle;
+                BtnNavSoc.Style = inactiveStyle;
+
+                btn.Style = activeStyle;
 
                 PanelOverview.Visibility = Visibility.Collapsed;
                 PanelScanner.Visibility = Visibility.Collapsed;
@@ -127,6 +165,14 @@ namespace CyberGuard.Desktop
             }
         }
 
+        private void BtnToggleTheme_Click(object sender, RoutedEventArgs e)
+        {
+            CyberGuard.Desktop.Themes.ThemeManager.ToggleTheme();
+            bool isDark = CyberGuard.Desktop.Themes.ThemeManager.CurrentTheme == CyberGuard.Desktop.Themes.AppTheme.Dark;
+            TxtThemeIcon.Text = isDark ? "☀️" : "🌙";
+            TxtThemeLabel.Text = isDark ? "Light Theme" : "Dark Theme";
+        }
+
         private async void BtnQuickScan_Click(object sender, RoutedEventArgs e)
         {
             await RunScanAsync(ScanType.Quick);
@@ -159,21 +205,24 @@ namespace CyberGuard.Desktop
 
             TxtScanStatus.Text = $"Running {type} Scan...";
             ProgScan.Value = 0;
+            TxtScanPct.Text = "0%";
             TxtScanDetails.Text = "Scanning endpoint storage...";
 
             var progress = new Progress<int>(pct =>
             {
                 ProgScan.Value = pct;
-                TxtScanDetails.Text = $"Progress: {pct}%";
+                TxtScanPct.Text = $"{pct}%";
+                TxtScanDetails.Text = $"Scanning system files... ({pct}%)";
             });
 
             try
             {
                 var summary = await _scanner.RunScanAsync(type, customPath, progress, _scanCts.Token);
                 ProgScan.Value = 100;
-                TxtScanStatus.Text = $"Scan Finished ({summary.Status})";
-                TxtScanDetails.Text = $"Files scanned: {summary.FilesScanned} | Threats detected: {summary.ThreatsDetected} | Time: {summary.DurationSeconds:F2}s";
-                TxtLastScan.Text = $"Last scan: {DateTime.Now:g} ({type})";
+                TxtScanPct.Text = "100%";
+                TxtScanStatus.Text = $"Scan Completed ({summary.Status})";
+                TxtScanDetails.Text = $"Files scanned: {summary.FilesScanned:N0} | Threats detected: {summary.ThreatsDetected} | Elapsed: {summary.DurationSeconds:F1}s";
+                TxtLastScan.Text = $"Last Scan: Today, {DateTime.Now:hh:mm tt}";
 
                 foreach (var threat in summary.Findings)
                 {

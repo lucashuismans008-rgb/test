@@ -4,6 +4,138 @@
              xmlns:local="clr-namespace:CyberGuard.Desktop"
              StartupUri="MainWindow.xaml">
     <Application.Resources>
-         
+        <!-- Static Brand Constants -->
+        <SolidColorBrush x:Key="BrushCyberPurple"       Color="#6535E8"/>
+        <SolidColorBrush x:Key="BrushCyberPurpleHover"  Color="#5425D6"/>
+        <SolidColorBrush x:Key="BrushCyberPurplePressed" Color="#4518C4"/>
+        <SolidColorBrush x:Key="BrushElectricViolet"    Color="#8056F5"/>
+        <SolidColorBrush x:Key="BrushDeepNavy"          Color="#10152B"/>
+        <SolidColorBrush x:Key="BrushSuccessGreen"      Color="#20B981"/>
+        <SolidColorBrush x:Key="BrushWarningAmber"      Color="#F4A623"/>
+        <SolidColorBrush x:Key="BrushDangerRed"         Color="#E5484D"/>
+
+        <!-- Dynamic Theme Brushes (Default: Light Theme) -->
+        <SolidColorBrush x:Key="BrushWindowBackground"    Color="#F8F9FC"/>
+        <SolidColorBrush x:Key="BrushSidebarBackground"   Color="#FFFFFF"/>
+        <SolidColorBrush x:Key="BrushSidebarBorder"       Color="#E8E7F0"/>
+        <SolidColorBrush x:Key="BrushCardBackground"      Color="#FFFFFF"/>
+        <SolidColorBrush x:Key="BrushCardBorder"          Color="#E8E7F0"/>
+        <SolidColorBrush x:Key="BrushCardInnerBackground" Color="#F8F9FC"/>
+        <SolidColorBrush x:Key="BrushTextPrimary"         Color="#10152B"/>
+        <SolidColorBrush x:Key="BrushTextSecondary"       Color="#77788A"/>
+        <SolidColorBrush x:Key="BrushTextMuted"           Color="#9E9EB2"/>
+        <SolidColorBrush x:Key="BrushSoftLavender"        Color="#F3EFFF"/>
+        <SolidColorBrush x:Key="BrushLavenderBadge"       Color="#EEE9FD"/>
+        <SolidColorBrush x:Key="BrushNavInactive"         Color="#4F5168"/>
+        <SolidColorBrush x:Key="BrushNavHover"            Color="#F5F3FF"/>
+        <SolidColorBrush x:Key="BrushTableAlternate"      Color="#FBFBFE"/>
+
+        <!-- Premium Subtle Card Drop Shadow -->
+        <DropShadowEffect x:Key="CardDropShadow"
+                          BlurRadius="20"
+                          ShadowDepth="3"
+                          Direction="270"
+                          Color="#10152B"
+                          Opacity="0.04"/>
+
+        <DropShadowEffect x:Key="ButtonDropShadow"
+                          BlurRadius="12"
+                          ShadowDepth="2"
+                          Direction="270"
+                          Color="#6535E8"
+                          Opacity="0.25"/>
+
+        <!-- Default Font Family -->
+        <FontFamily x:Key="FontPrimary">Segoe UI Variable Display, Segoe UI, -apple-system, Roboto, sans-serif</FontFamily>
+
+        <!-- Primary Action Button Style (Vibrant Purple) -->
+        <Style x:Key="PrimaryButtonStyle" TargetType="Button">
+            <Setter Property="FontFamily" Value="{StaticResource FontPrimary}"/>
+            <Setter Property="FontSize" Value="14"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Foreground" Value="#FFFFFF"/>
+            <Setter Property="Background" Value="{StaticResource BrushCyberPurple}"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Padding" Value="20,12"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border Background="{TemplateBinding Background}"
+                                CornerRadius="12"
+                                Padding="{TemplateBinding Padding}"
+                                Effect="{StaticResource ButtonDropShadow}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter Property="Background" Value="{StaticResource BrushCyberPurpleHover}"/>
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter Property="Background" Value="{StaticResource BrushCyberPurplePressed}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Secondary Outline Button Style -->
+        <Style x:Key="SecondaryButtonStyle" TargetType="Button">
+            <Setter Property="FontFamily" Value="{StaticResource FontPrimary}"/>
+            <Setter Property="FontSize" Value="13.5"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Foreground" Value="{DynamicResource BrushTextPrimary}"/>
+            <Setter Property="Background" Value="{DynamicResource BrushCardBackground}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource BrushCardBorder}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Padding" Value="16,10"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="10"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter Property="Background" Value="{DynamicResource BrushSoftLavender}"/>
+                                <Setter Property="BorderBrush" Value="{StaticResource BrushCyberPurple}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Modern Clean ScrollBar Template -->
+        <Style TargetType="{x:Type ScrollBar}">
+            <Setter Property="Width" Value="8"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="{x:Type ScrollBar}">
+                        <Grid x:Name="Bg" SnapsToDevicePixels="true">
+                            <Track x:Name="PART_Track" IsDirectionReversed="true">
+                                <Track.Thumb>
+                                    <Thumb>
+                                        <Thumb.Template>
+                                            <ControlTemplate TargetType="{x:Type Thumb}">
+                                                <Border Background="#C5C4D4" CornerRadius="4" Margin="1,0"/>
+                                            </ControlTemplate>
+                                        </Thumb.Template>
+                                    </Thumb>
+                                </Track.Thumb>
+                            </Track>
+                        </Grid>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
     </Application.Resources>
 </Application>
