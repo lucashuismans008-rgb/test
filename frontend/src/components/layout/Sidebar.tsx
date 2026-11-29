@@ -124,38 +124,43 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
   return (
     <aside
-      className={`bg-slate-950 border-r border-slate-800/80 transition-all duration-300 flex flex-col justify-between shrink-0 h-screen sticky top-0 ${
-        collapsed ? "w-16" : "w-64"
+      className={`bg-slate-950/95 backdrop-blur-xl border-r border-slate-800/80 transition-all duration-300 flex flex-col justify-between shrink-0 h-screen sticky top-0 shadow-2xl z-40 ${
+        collapsed ? "w-18" : "w-64"
       }`}
     >
       <div>
-        {/* Brand */}
-        <div className="h-16 px-4 flex items-center justify-between border-b border-slate-800/80">
+        {/* Brand Header */}
+        <div className="h-16 px-4 flex items-center justify-between border-b border-slate-800/80 bg-slate-950/60">
           {!collapsed && (
-            <div className="flex items-center space-x-2.5">
-              <div className="w-8 h-8 rounded-lg bg-gradient-to-tr from-cyan-600 to-blue-600 flex items-center justify-center text-white shadow-lg shadow-cyan-500/20">
-                <Shield className="w-5 h-5 text-cyan-200" />
+            <div className="flex items-center space-x-3">
+              <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-purple-600 via-indigo-600 to-violet-500 flex items-center justify-center text-white shadow-lg shadow-purple-500/25 border border-purple-400/30">
+                <span className="font-black text-xs tracking-tighter">CG</span>
               </div>
               <div>
-                <span className="font-black text-sm tracking-widest text-slate-100 uppercase block">CYBERGUARD</span>
-                <span className="text-[9px] text-cyan-400 font-mono tracking-wider block">ENTERPRISE SOC</span>
+                <span className="font-black text-sm tracking-widest bg-gradient-to-r from-white via-slate-100 to-purple-200 bg-clip-text text-transparent block">
+                  CYBERGUARD
+                </span>
+                <span className="text-[9px] text-purple-400 font-mono tracking-wider block font-semibold">
+                  TOTAL PROTECTION 3.0
+                </span>
               </div>
             </div>
           )}
           {collapsed && (
-            <div className="w-8 h-8 mx-auto rounded-lg bg-gradient-to-tr from-cyan-600 to-blue-600 flex items-center justify-center text-white">
-              <Shield className="w-5 h-5 text-cyan-200" />
+            <div className="w-9 h-9 mx-auto rounded-xl bg-gradient-to-tr from-purple-600 via-indigo-600 to-violet-500 flex items-center justify-center text-white shadow-lg shadow-purple-500/20">
+              <span className="font-black text-xs">CG</span>
             </div>
           )}
         </div>
 
         {/* Navigation Items */}
-        <div className="p-3 space-y-6 overflow-y-auto max-h-[calc(100vh-8rem)]">
+        <div className="p-3 space-y-5 overflow-y-auto max-h-[calc(100vh-8.5rem)]">
           {navSections.map((sec, idx) => (
             <div key={idx} className="space-y-1">
               {!collapsed && (
-                <div className="text-[10px] font-semibold text-slate-500 uppercase tracking-wider px-3 mb-1">
-                  {sec.title}
+                <div className="text-[10px] font-bold text-slate-400/80 uppercase tracking-widest px-3 mb-1.5 flex items-center justify-between">
+                  <span>{sec.title}</span>
+                  <span className="w-1.5 h-1.5 rounded-full bg-purple-500/40"></span>
                 </div>
               )}
               {sec.items.map((item) => {
@@ -165,14 +170,21 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   <button
                     key={item.id}
                     onClick={() => onSelectTab(item.id as NavItem)}
-                    className={`w-full flex items-center space-x-3 px-3 py-2 rounded-lg text-xs font-medium transition-all ${
+                    className={`w-full flex items-center space-x-3 px-3 py-2 rounded-xl text-xs font-medium transition-all group relative ${
                       isActive
-                        ? "bg-cyan-500/10 text-cyan-400 border border-cyan-500/30 shadow-sm shadow-cyan-500/10"
-                        : "text-slate-400 hover:text-slate-200 hover:bg-slate-900/60"
+                        ? "bg-gradient-to-r from-purple-600/20 via-indigo-600/15 to-purple-600/5 text-purple-200 border border-purple-500/40 shadow-sm shadow-purple-500/20"
+                        : "text-slate-400 hover:text-slate-100 hover:bg-slate-900/70"
                     }`}
                     title={collapsed ? item.label : undefined}
                   >
-                    <Icon className={`w-4 h-4 shrink-0 ${isActive ? "text-cyan-400" : "text-slate-400"}`} />
+                    {isActive && (
+                      <span className="absolute left-0 top-1/2 -translate-y-1/2 w-1 h-5 rounded-r-full bg-purple-500 shadow-sm shadow-purple-400"></span>
+                    )}
+                    <Icon
+                      className={`w-4 h-4 shrink-0 transition-transform group-hover:scale-110 ${
+                        isActive ? "text-purple-400" : "text-slate-400 group-hover:text-purple-300"
+                      }`}
+                    />
                     {!collapsed && <span className="truncate">{item.label}</span>}
                   </button>
                 );
@@ -183,12 +195,19 @@ export const Sidebar: React.FC<SidebarProps> = ({
       </div>
 
       {/* Collapse Toggle */}
-      <div className="p-3 border-t border-slate-800/80">
+      <div className="p-3 border-t border-slate-800/80 bg-slate-950/40">
         <button
           onClick={onToggleCollapse}
-          className="w-full flex items-center justify-center space-x-2 py-2 text-xs text-slate-400 hover:text-slate-200 hover:bg-slate-900 rounded-lg transition-colors"
+          className="w-full flex items-center justify-center space-x-2 py-2 text-xs text-slate-400 hover:text-purple-300 hover:bg-purple-950/20 rounded-xl transition-all border border-transparent hover:border-purple-500/20"
         >
-          {collapsed ? <ChevronRight className="w-4 h-4" /> : <><ChevronLeft className="w-4 h-4" /><span>Collapse Sidebar</span></>}
+          {collapsed ? (
+            <ChevronRight className="w-4 h-4" />
+          ) : (
+            <>
+              <ChevronLeft className="w-4 h-4" />
+              <span className="font-medium">Collapse Sidebar</span>
+            </>
+          )}
         </button>
       </div>
     </aside>

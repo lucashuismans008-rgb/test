@@ -701,9 +701,9 @@ export const WindowsProtectionPage: React.FC = () => {
             <button
               key={tab.id}
               onClick={() => setActiveTab(tab.id)}
-              className={`flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-medium whitespace-nowrap transition ${
+              className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-medium whitespace-nowrap transition-all ${
                 isActive
-                  ? "bg-cyan-600 text-white shadow-md shadow-cyan-600/30"
+                  ? "bg-gradient-to-r from-purple-600 via-indigo-600 to-violet-600 text-white shadow-md shadow-purple-600/30 font-semibold"
                   : "text-slate-400 hover:text-slate-200 hover:bg-slate-800/60"
               }`}
             >
@@ -865,23 +865,23 @@ export const WindowsProtectionPage: React.FC = () => {
       {activeTab === "antivirus" && (
         <div className="space-y-6">
           {/* Header Banner */}
-          <div className="p-6 rounded-2xl bg-gradient-to-r from-emerald-950/40 via-slate-900 to-slate-900 border border-emerald-500/30 shadow-xl">
+          <div className="p-6 rounded-2xl bg-gradient-to-r from-purple-950/40 via-slate-900 to-indigo-950/30 border border-purple-500/30 shadow-2xl backdrop-blur-md">
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
               <div className="flex items-center gap-4">
-                <div className="p-3 rounded-xl bg-emerald-500/20 border border-emerald-500/40 text-emerald-400">
-                  <ShieldCheck className="w-8 h-8" />
+                <div className="w-12 h-12 rounded-xl bg-gradient-to-tr from-purple-600 via-indigo-600 to-violet-500 border border-purple-400/40 flex items-center justify-center text-white shadow-lg shadow-purple-500/25">
+                  <ShieldCheck className="w-7 h-7 text-white" />
                 </div>
                 <div>
                   <div className="flex items-center gap-2">
-                    <h2 className="text-xl font-bold text-white">
-                      CyberGuard Total Protection — C# Edition
+                    <h2 className="text-xl font-bold text-white tracking-tight">
+                      CyberGuard Total Protection 3.0 — C# Edition
                     </h2>
-                    <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">
+                    <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-purple-500/20 text-purple-300 border border-purple-500/40 font-mono">
                       .NET 8 LTS Engine
                     </span>
                   </div>
                   <p className="text-xs text-slate-400 mt-1">
-                    Workstation: <span className="text-white font-medium">{selectedEndpoint?.hostname || "Local Node"}</span> | Host IP: <span className="text-white font-medium">{selectedEndpoint?.ip_address || "127.0.0.1"}</span>
+                    Enrolled Host: <span className="text-white font-medium">{selectedEndpoint?.hostname || "Local Node"}</span> | Host IP: <span className="text-white font-medium">{selectedEndpoint?.ip_address || "127.0.0.1"}</span>
                   </p>
                 </div>
               </div>
@@ -890,15 +890,15 @@ export const WindowsProtectionPage: React.FC = () => {
                 <button
                   onClick={handleUpdateAvSignatures}
                   disabled={avActionLoading}
-                  className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-medium text-slate-200 border border-slate-700 transition"
+                  className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-900/80 hover:bg-slate-800 text-xs font-medium text-slate-200 border border-slate-700/80 hover:border-purple-500/40 transition cursor-pointer"
                 >
-                  <RefreshCw className={`w-3.5 h-3.5 text-cyan-400 ${avActionLoading ? "animate-spin" : ""}`} />
+                  <RefreshCw className={`w-3.5 h-3.5 text-purple-400 ${avActionLoading ? "animate-spin" : ""}`} />
                   Update Signatures
                 </button>
                 <button
                   onClick={() => handleTriggerAvScan("quick")}
                   disabled={avActionLoading}
-                  className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-xs font-bold text-white shadow-lg shadow-emerald-950/50 transition"
+                  className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-xs font-bold text-white shadow-lg shadow-purple-900/40 transition cursor-pointer"
                 >
                   <Zap className="w-3.5 h-3.5" />
                   Quick Scan Endpoint
