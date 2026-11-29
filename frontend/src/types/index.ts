@@ -370,3 +370,57 @@ export interface PlaybookRule {
   last_triggered_at: string | null;
   created_at: string;
 }
+
+export interface AntivirusEngineStatus {
+  engine_version: string;
+  definitions_version: string;
+  definitions_count: number;
+  real_time_protection: boolean;
+  ransomware_shield: boolean;
+  cloud_reputation: boolean;
+  behavioral_analysis: boolean;
+  tamper_protection: boolean;
+  cooperative_defender_mode: boolean;
+  last_scan_time?: string;
+  active_threats_count: number;
+  quarantined_count: number;
+  engine_status: "ACTIVE" | "SCANNING" | "DEGRADED" | "STOPPED";
+}
+
+export interface AntivirusScanFinding {
+  path: string;
+  threat_name: string;
+  severity: "Critical" | "High" | "Medium" | "Low";
+  action_taken: string;
+  hash?: string;
+  timestamp: string;
+}
+
+export interface AntivirusScanResult {
+  scan_id: string;
+  scan_type: "quick" | "full" | "custom";
+  status: "Completed" | "Scanning" | "Aborted";
+  files_scanned: number;
+  threats_detected: number;
+  duration_seconds: number;
+  start_time: string;
+  end_time?: string;
+  findings: AntivirusScanFinding[];
+}
+
+export interface AntivirusQuarantineItem {
+  id: number;
+  file_path: string;
+  threat_name: string;
+  hash: string;
+  quarantined_at: string;
+  encrypted_size: number;
+  status: "quarantined" | "restored" | "deleted";
+}
+
+export interface HoneypotCanaryStatus {
+  canary_files_deployed: number;
+  tampered_canaries: number;
+  health: "HEALTHY" | "TRIGGERED" | "UNKNOWN";
+  canary_locations: string[];
+}

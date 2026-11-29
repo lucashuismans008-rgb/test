@@ -1,0 +1,113 @@
+﻿
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.0.31903.59
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "src", "src", "{50EE7B2D-70AC-433A-9FAC-E7E9A2EBB238}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "CyberGuard.Core", "src\CyberGuard.Core\CyberGuard.Core.csproj", "{8C6885F0-AB5C-4BB6-9641-86B043A7F693}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "CyberGuard.Detection", "src\CyberGuard.Detection\CyberGuard.Detection.csproj", "{6443FA20-06D0-414F-B5EC-9D80452061FB}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "CyberGuard.Quarantine", "src\CyberGuard.Quarantine\CyberGuard.Quarantine.csproj", "{0EEF1734-DF1B-460A-9B6C-F3AD1CAD9F1F}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "CyberGuard.RealTimeProtection", "src\CyberGuard.RealTimeProtection\CyberGuard.RealTimeProtection.csproj", "{5447EA69-A8D2-4BF2-A090-5F3B0A6F1642}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "CyberGuard.RansomwareProtection", "src\CyberGuard.RansomwareProtection\CyberGuard.RansomwareProtection.csproj", "{CE12AE74-1951-490A-883C-1F2AA5ECED4F}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "CyberGuard.ProcessProtection", "src\CyberGuard.ProcessProtection\CyberGuard.ProcessProtection.csproj", "{C1B70408-36FD-42CD-8B68-C9FC226EDB62}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "CyberGuard.NetworkProtection", "src\CyberGuard.NetworkProtection\CyberGuard.NetworkProtection.csproj", "{89FFD51C-D50D-49C8-9371-36603945BE84}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "CyberGuard.USBProtection", "src\CyberGuard.USBProtection\CyberGuard.USBProtection.csproj", "{57883519-F9FE-4C80-AD50-58B463B4338B}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "CyberGuard.ThreatIntelligence", "src\CyberGuard.ThreatIntelligence\CyberGuard.ThreatIntelligence.csproj", "{1B1ED2A9-A26B-464D-ACB1-4B87A2235004}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "CyberGuard.SOCConnector", "src\CyberGuard.SOCConnector\CyberGuard.SOCConnector.csproj", "{87F6CA4C-DDF6-44EF-A21E-3873D11FF447}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "CyberGuard.Service", "src\CyberGuard.Service\CyberGuard.Service.csproj", "{8FD696A3-85AB-4FE7-98D6-49B9B84CBA6E}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "CyberGuard.Desktop", "src\CyberGuard.Desktop\CyberGuard.Desktop.csproj", "{9D14FEBC-537D-4A1A-892E-BFD2AE16D287}"
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "tests", "tests", "{620B01A2-0EB5-4771-82EB-1AF015EDC54A}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "CyberGuard.UnitTests", "tests\CyberGuard.UnitTests\CyberGuard.UnitTests.csproj", "{638C8C67-22B4-423A-AB76-35B435463E25}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{8C6885F0-AB5C-4BB6-9641-86B043A7F693}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{8C6885F0-AB5C-4BB6-9641-86B043A7F693}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{8C6885F0-AB5C-4BB6-9641-86B043A7F693}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{8C6885F0-AB5C-4BB6-9641-86B043A7F693}.Release|Any CPU.Build.0 = Release|Any CPU
+		{6443FA20-06D0-414F-B5EC-9D80452061FB}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{6443FA20-06D0-414F-B5EC-9D80452061FB}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{6443FA20-06D0-414F-B5EC-9D80452061FB}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{6443FA20-06D0-414F-B5EC-9D80452061FB}.Release|Any CPU.Build.0 = Release|Any CPU
+		{0EEF1734-DF1B-460A-9B6C-F3AD1CAD9F1F}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{0EEF1734-DF1B-460A-9B6C-F3AD1CAD9F1F}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{0EEF1734-DF1B-460A-9B6C-F3AD1CAD9F1F}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{0EEF1734-DF1B-460A-9B6C-F3AD1CAD9F1F}.Release|Any CPU.Build.0 = Release|Any CPU
+		{5447EA69-A8D2-4BF2-A090-5F3B0A6F1642}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{5447EA69-A8D2-4BF2-A090-5F3B0A6F1642}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{5447EA69-A8D2-4BF2-A090-5F3B0A6F1642}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{5447EA69-A8D2-4BF2-A090-5F3B0A6F1642}.Release|Any CPU.Build.0 = Release|Any CPU
+		{CE12AE74-1951-490A-883C-1F2AA5ECED4F}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{CE12AE74-1951-490A-883C-1F2AA5ECED4F}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{CE12AE74-1951-490A-883C-1F2AA5ECED4F}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{CE12AE74-1951-490A-883C-1F2AA5ECED4F}.Release|Any CPU.Build.0 = Release|Any CPU
+		{C1B70408-36FD-42CD-8B68-C9FC226EDB62}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{C1B70408-36FD-42CD-8B68-C9FC226EDB62}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{C1B70408-36FD-42CD-8B68-C9FC226EDB62}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{C1B70408-36FD-42CD-8B68-C9FC226EDB62}.Release|Any CPU.Build.0 = Release|Any CPU
+		{89FFD51C-D50D-49C8-9371-36603945BE84}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{89FFD51C-D50D-49C8-9371-36603945BE84}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{89FFD51C-D50D-49C8-9371-36603945BE84}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{89FFD51C-D50D-49C8-9371-36603945BE84}.Release|Any CPU.Build.0 = Release|Any CPU
+		{57883519-F9FE-4C80-AD50-58B463B4338B}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{57883519-F9FE-4C80-AD50-58B463B4338B}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{57883519-F9FE-4C80-AD50-58B463B4338B}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{57883519-F9FE-4C80-AD50-58B463B4338B}.Release|Any CPU.Build.0 = Release|Any CPU
+		{1B1ED2A9-A26B-464D-ACB1-4B87A2235004}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{1B1ED2A9-A26B-464D-ACB1-4B87A2235004}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{1B1ED2A9-A26B-464D-ACB1-4B87A2235004}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{1B1ED2A9-A26B-464D-ACB1-4B87A2235004}.Release|Any CPU.Build.0 = Release|Any CPU
+		{87F6CA4C-DDF6-44EF-A21E-3873D11FF447}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{87F6CA4C-DDF6-44EF-A21E-3873D11FF447}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{87F6CA4C-DDF6-44EF-A21E-3873D11FF447}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{87F6CA4C-DDF6-44EF-A21E-3873D11FF447}.Release|Any CPU.Build.0 = Release|Any CPU
+		{8FD696A3-85AB-4FE7-98D6-49B9B84CBA6E}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{8FD696A3-85AB-4FE7-98D6-49B9B84CBA6E}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{8FD696A3-85AB-4FE7-98D6-49B9B84CBA6E}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{8FD696A3-85AB-4FE7-98D6-49B9B84CBA6E}.Release|Any CPU.Build.0 = Release|Any CPU
+		{9D14FEBC-537D-4A1A-892E-BFD2AE16D287}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{9D14FEBC-537D-4A1A-892E-BFD2AE16D287}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{9D14FEBC-537D-4A1A-892E-BFD2AE16D287}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{9D14FEBC-537D-4A1A-892E-BFD2AE16D287}.Release|Any CPU.Build.0 = Release|Any CPU
+		{638C8C67-22B4-423A-AB76-35B435463E25}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{638C8C67-22B4-423A-AB76-35B435463E25}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{638C8C67-22B4-423A-AB76-35B435463E25}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{638C8C67-22B4-423A-AB76-35B435463E25}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(NestedProjects) = preSolution
+		{8C6885F0-AB5C-4BB6-9641-86B043A7F693} = {50EE7B2D-70AC-433A-9FAC-E7E9A2EBB238}
+		{6443FA20-06D0-414F-B5EC-9D80452061FB} = {50EE7B2D-70AC-433A-9FAC-E7E9A2EBB238}
+		{0EEF1734-DF1B-460A-9B6C-F3AD1CAD9F1F} = {50EE7B2D-70AC-433A-9FAC-E7E9A2EBB238}
+		{5447EA69-A8D2-4BF2-A090-5F3B0A6F1642} = {50EE7B2D-70AC-433A-9FAC-E7E9A2EBB238}
+		{CE12AE74-1951-490A-883C-1F2AA5ECED4F} = {50EE7B2D-70AC-433A-9FAC-E7E9A2EBB238}
+		{C1B70408-36FD-42CD-8B68-C9FC226EDB62} = {50EE7B2D-70AC-433A-9FAC-E7E9A2EBB238}
+		{89FFD51C-D50D-49C8-9371-36603945BE84} = {50EE7B2D-70AC-433A-9FAC-E7E9A2EBB238}
+		{57883519-F9FE-4C80-AD50-58B463B4338B} = {50EE7B2D-70AC-433A-9FAC-E7E9A2EBB238}
+		{1B1ED2A9-A26B-464D-ACB1-4B87A2235004} = {50EE7B2D-70AC-433A-9FAC-E7E9A2EBB238}
+		{87F6CA4C-DDF6-44EF-A21E-3873D11FF447} = {50EE7B2D-70AC-433A-9FAC-E7E9A2EBB238}
+		{8FD696A3-85AB-4FE7-98D6-49B9B84CBA6E} = {50EE7B2D-70AC-433A-9FAC-E7E9A2EBB238}
+		{9D14FEBC-537D-4A1A-892E-BFD2AE16D287} = {50EE7B2D-70AC-433A-9FAC-E7E9A2EBB238}
+		{638C8C67-22B4-423A-AB76-35B435463E25} = {620B01A2-0EB5-4771-82EB-1AF015EDC54A}
+	EndGlobalSection
+EndGlobal

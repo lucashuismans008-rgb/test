@@ -1,0 +1,24 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <ProjectReference Include="..\CyberGuard.Core\CyberGuard.Core.csproj" />
+    <ProjectReference Include="..\CyberGuard.Detection\CyberGuard.Detection.csproj" />
+    <ProjectReference Include="..\CyberGuard.Quarantine\CyberGuard.Quarantine.csproj" />
+    <ProjectReference Include="..\CyberGuard.RealTimeProtection\CyberGuard.RealTimeProtection.csproj" />
+    <ProjectReference Include="..\CyberGuard.RansomwareProtection\CyberGuard.RansomwareProtection.csproj" />
+    <ProjectReference Include="..\CyberGuard.ProcessProtection\CyberGuard.ProcessProtection.csproj" />
+    <ProjectReference Include="..\CyberGuard.NetworkProtection\CyberGuard.NetworkProtection.csproj" />
+    <ProjectReference Include="..\CyberGuard.USBProtection\CyberGuard.USBProtection.csproj" />
+    <ProjectReference Include="..\CyberGuard.ThreatIntelligence\CyberGuard.ThreatIntelligence.csproj" />
+    <ProjectReference Include="..\CyberGuard.SOCConnector\CyberGuard.SOCConnector.csproj" />
+  </ItemGroup>
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <UseWPF>true</UseWPF>
+  </PropertyGroup>
+
+</Project>

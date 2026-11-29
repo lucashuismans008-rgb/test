@@ -1,14 +1,14 @@
 {
   "ce9e77ee0a80fda31f31f311bb96a255114658a9835460275146bacd605bd61f": {
     "sha256": "ce9e77ee0a80fda31f31f311bb96a255114658a9835460275146bacd605bd61f",
-    "original_path": "C:\\Users\\pasca\\AppData\\Local\\Temp\\tmpjncsav0h.exe",
+    "original_path": "C:\\Users\\pasca\\AppData\\Local\\Temp\\tmp829u_6ow.exe",
     "threat_name": "Test.Trojan.Payload",
     "reason": "Malware Detected",
-    "quarantined_at": "2026-11-28T16:16:18.287225+00:00",
+    "quarantined_at": "2026-11-28T23:59:51.198931+00:00",
     "vault_file": "ce9e77ee0a80fda31f31f311bb96a255114658a9835460275146bacd605bd61f.cgq",
     "file_size": 44,
     "status": "RESTORED",
-    "restored_at": "2026-11-28T16:16:18.305388+00:00"
+    "restored_at": "2026-11-28T23:59:51.215327+00:00"
   },
   "c6e35e463dc612093755dedfee20cdaa3e3160ea111d115dbdc83f3ab3999824": {
     "sha256": "c6e35e463dc612093755dedfee20cdaa3e3160ea111d115dbdc83f3ab3999824",

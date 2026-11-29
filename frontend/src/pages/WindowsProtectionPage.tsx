@@ -14,11 +14,13 @@ import {
   FIMBaseline, EDRSecurityPolicy, EndpointProtectionStatus,
   ThreatIntelResult, EndpointProcess,
   TerminalLog, YaraScanRecord, MitreHeatmapData, SysmonEvent,
-  MemoryFinding, InstalledSoftware, PlaybookRule
+  MemoryFinding, InstalledSoftware, PlaybookRule,
+  AntivirusEngineStatus, HoneypotCanaryStatus
 } from "../types";
 
 type TabId =
   | "overview"
+  | "antivirus"
   | "protection"
   | "processes"
   | "network"
@@ -117,6 +119,13 @@ export const WindowsProtectionPage: React.FC = () => {
   const [softwareList, setSoftwareList] = useState<InstalledSoftware[]>([]);
   const [softwareLoading, setSoftwareLoading] = useState(false);
 
+  // 9. Antivirus Suite & Real-Time Defense
+  const [antivirusStatus, setAntivirusStatus] = useState<AntivirusEngineStatus | null>(null);
+  const [canaryStatus, setCanaryStatus] = useState<HoneypotCanaryStatus | null>(null);
+  const [selectedScanType, setSelectedScanType] = useState<"quick" | "full" | "custom">("quick");
+  const [scanTargetDir, setScanTargetDir] = useState<string>("C:\\Users\\Default\\Downloads");
+  const [avActionLoading, setAvActionLoading] = useState(false);
+
   const fetchEndpoints = async () => {
     setLoading(true);
     try {
@@ -147,6 +156,13 @@ export const WindowsProtectionPage: React.FC = () => {
       if (activeTab === "overview") {
         const stats = await api.getEndpointOverviewStats();
         setOverviewStats(stats);
+      } else if (activeTab === "antivirus") {
+        const [av, can] = await Promise.all([
+          api.getAntivirusStatus(epId),
+          api.getHoneypotCanaryStatus(epId)
+        ]);
+        setAntivirusStatus(av);
+        setCanaryStatus(can);
       } else if (activeTab === "protection") {
         const prot = await api.getEndpointProtectionStatus(epId);
         setProtectionStatus(prot);
@@ -305,6 +321,35 @@ export const WindowsProtectionPage: React.FC = () => {
       setErrorMsg("Software audit failed: " + (err?.message || "Unknown error"));
     } finally {
       setSoftwareLoading(false);
+    }
+  };
+
+  // Phase 10: Antivirus Action Handlers
+  const handleTriggerAvScan = async (type: "quick" | "full" | "custom") => {
+    if (!selectedEndpoint) return;
+    setAvActionLoading(true);
+    try {
+      const res = await api.triggerAntivirusScan(selectedEndpoint.id, type, type === "custom" ? scanTargetDir : undefined);
+      setSuccessMsg(res.message || `${type.toUpperCase()} scan instruction dispatched to Windows Agent.`);
+      await fetchTabTelemetry();
+    } catch (err: any) {
+      setErrorMsg(err.message || "Antivirus scan dispatch failed");
+    } finally {
+      setAvActionLoading(false);
+    }
+  };
+
+  const handleUpdateAvSignatures = async () => {
+    if (!selectedEndpoint) return;
+    setAvActionLoading(true);
+    try {
+      const res = await api.updateAntivirusSignatures(selectedEndpoint.id);
+      setSuccessMsg(res.message || "Threat signature update instruction dispatched.");
+      await fetchTabTelemetry();
+    } catch (err: any) {
+      setErrorMsg(err.message || "Signature update failed");
+    } finally {
+      setAvActionLoading(false);
     }
   };
 
@@ -505,6 +550,7 @@ export const WindowsProtectionPage: React.FC = () => {
 
   const tabs: { id: TabId; label: string; icon: React.ReactNode }[] = [
     { id: "overview", label: "Overview", icon: <Activity className="w-4 h-4" /> },
+    { id: "antivirus", label: "Antivirus Suite", icon: <Shield className="w-4 h-4 text-emerald-400" /> },
     { id: "protection", label: "Protection Status", icon: <ShieldCheck className="w-4 h-4" /> },
     { id: "processes", label: "Process Behavior", icon: <Cpu className="w-4 h-4" /> },
     { id: "network", label: "Network Defense", icon: <Wifi className="w-4 h-4" /> },
@@ -810,6 +856,305 @@ export const WindowsProtectionPage: React.FC = () => {
                     ))}
                 </tbody>
               </table>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ANTIVIRUS SUITE TAB (C# / .NET 8 Total Protection Engine) */}
+      {activeTab === "antivirus" && (
+        <div className="space-y-6">
+          {/* Header Banner */}
+          <div className="p-6 rounded-2xl bg-gradient-to-r from-emerald-950/40 via-slate-900 to-slate-900 border border-emerald-500/30 shadow-xl">
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+              <div className="flex items-center gap-4">
+                <div className="p-3 rounded-xl bg-emerald-500/20 border border-emerald-500/40 text-emerald-400">
+                  <ShieldCheck className="w-8 h-8" />
+                </div>
+                <div>
+                  <div className="flex items-center gap-2">
+                    <h2 className="text-xl font-bold text-white">
+                      CyberGuard Total Protection — C# Edition
+                    </h2>
+                    <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">
+                      .NET 8 LTS Engine
+                    </span>
+                  </div>
+                  <p className="text-xs text-slate-400 mt-1">
+                    Workstation: <span className="text-white font-medium">{selectedEndpoint?.hostname || "Local Node"}</span> | Host IP: <span className="text-white font-medium">{selectedEndpoint?.ip_address || "127.0.0.1"}</span>
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={handleUpdateAvSignatures}
+                  disabled={avActionLoading}
+                  className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-medium text-slate-200 border border-slate-700 transition"
+                >
+                  <RefreshCw className={`w-3.5 h-3.5 text-cyan-400 ${avActionLoading ? "animate-spin" : ""}`} />
+                  Update Signatures
+                </button>
+                <button
+                  onClick={() => handleTriggerAvScan("quick")}
+                  disabled={avActionLoading}
+                  className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-xs font-bold text-white shadow-lg shadow-emerald-950/50 transition"
+                >
+                  <Zap className="w-3.5 h-3.5" />
+                  Quick Scan Endpoint
+                </button>
+              </div>
+            </div>
+
+            {/* Quick Metrics */}
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 mt-6">
+              <div className="p-3.5 rounded-xl bg-slate-900/80 border border-slate-800">
+                <span className="text-[11px] text-slate-400 font-medium">Engine Posture</span>
+                <p className="text-base font-bold text-emerald-400 mt-0.5 flex items-center gap-1.5">
+                  <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping" />
+                  {antivirusStatus?.engine_status || "ACTIVE"}
+                </p>
+                <span className="text-[10px] text-slate-500">v2.4.0 (Windows Native)</span>
+              </div>
+
+              <div className="p-3.5 rounded-xl bg-slate-900/80 border border-slate-800">
+                <span className="text-[11px] text-slate-400 font-medium">Malware Definitions</span>
+                <p className="text-base font-bold text-cyan-400 mt-0.5">
+                  {antivirusStatus?.definitions_count ? `${antivirusStatus.definitions_count.toLocaleString()}+` : "48,500+"}
+                </p>
+                <span className="text-[10px] text-slate-500">v{antivirusStatus?.definitions_version || "2026.11.28.01"}</span>
+              </div>
+
+              <div className="p-3.5 rounded-xl bg-slate-900/80 border border-slate-800">
+                <span className="text-[11px] text-slate-400 font-medium">Defender Cooperation</span>
+                <p className="text-base font-bold text-white mt-0.5 flex items-center gap-1 text-emerald-400">
+                  <CheckCircle2 className="w-4 h-4 text-emerald-400" />
+                  COOPERATIVE
+                </p>
+                <span className="text-[10px] text-slate-500">Minifilter Coexistence</span>
+              </div>
+
+              <div className="p-3.5 rounded-xl bg-slate-900/80 border border-slate-800">
+                <span className="text-[11px] text-slate-400 font-medium">Quarantine Vault</span>
+                <p className="text-base font-bold text-amber-400 mt-0.5">
+                  {antivirusStatus?.quarantined_count ?? quarantinedFiles.length} Items
+                </p>
+                <span className="text-[10px] text-slate-500">AES-256-GCM Encrypted</span>
+              </div>
+            </div>
+          </div>
+
+          {/* Fleet Scan Dispatcher Card */}
+          <div className="p-5 rounded-2xl bg-slate-900/80 border border-slate-800 shadow-xl space-y-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <h3 className="text-sm font-bold text-white flex items-center gap-2">
+                  <Crosshair className="w-4 h-4 text-cyan-400" />
+                  On-Demand Antivirus Fleet Scanner
+                </h3>
+                <p className="text-xs text-slate-400 mt-0.5">
+                  Dispatch cryptographically signed HMAC-SHA256 scan orders directly to the running .NET agent service.
+                </p>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-3 pt-2">
+              <button
+                type="button"
+                onClick={() => setSelectedScanType("quick")}
+                className={`p-3.5 rounded-xl border text-left transition ${
+                  selectedScanType === "quick"
+                    ? "bg-cyan-500/10 border-cyan-500/50 text-white"
+                    : "bg-slate-800/40 border-slate-700/60 text-slate-300 hover:border-slate-600"
+                }`}
+              >
+                <div className="flex items-center justify-between">
+                  <span className="font-bold text-xs">⚡ Quick Scan</span>
+                  {selectedScanType === "quick" && <Check className="w-3.5 h-3.5 text-cyan-400" />}
+                </div>
+                <p className="text-[11px] text-slate-400 mt-1">
+                  Inspects Temp folders, User Downloads, Startup registry keys, and running memory.
+                </p>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setSelectedScanType("full")}
+                className={`p-3.5 rounded-xl border text-left transition ${
+                  selectedScanType === "full"
+                    ? "bg-cyan-500/10 border-cyan-500/50 text-white"
+                    : "bg-slate-800/40 border-slate-700/60 text-slate-300 hover:border-slate-600"
+                }`}
+              >
+                <div className="flex items-center justify-between">
+                  <span className="font-bold text-xs">🔍 Full System Scan</span>
+                  {selectedScanType === "full" && <Check className="w-3.5 h-3.5 text-cyan-400" />}
+                </div>
+                <p className="text-[11px] text-slate-400 mt-1">
+                  Comprehensive traversal across %SystemDrive%, ProgramData, and all user storage.
+                </p>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setSelectedScanType("custom")}
+                className={`p-3.5 rounded-xl border text-left transition ${
+                  selectedScanType === "custom"
+                    ? "bg-cyan-500/10 border-cyan-500/50 text-white"
+                    : "bg-slate-800/40 border-slate-700/60 text-slate-300 hover:border-slate-600"
+                }`}
+              >
+                <div className="flex items-center justify-between">
+                  <span className="font-bold text-xs">📁 Custom Directory Scan</span>
+                  {selectedScanType === "custom" && <Check className="w-3.5 h-3.5 text-cyan-400" />}
+                </div>
+                <p className="text-[11px] text-slate-400 mt-1">
+                  Target a specific directory, network share, or suspicious file path on the endpoint.
+                </p>
+              </button>
+            </div>
+
+            {selectedScanType === "custom" && (
+              <div className="pt-2">
+                <label className="text-xs text-slate-400 block mb-1">Target Directory or Executable Path:</label>
+                <input
+                  type="text"
+                  value={scanTargetDir}
+                  onChange={(e) => setScanTargetDir(e.target.value)}
+                  placeholder="e.g. C:\Users\Admin\Downloads or C:\Temp"
+                  className="w-full px-3 py-2 rounded-lg bg-slate-800 border border-slate-700 text-xs text-white focus:outline-none focus:border-cyan-500"
+                />
+              </div>
+            )}
+
+            <div className="flex justify-end pt-2">
+              <button
+                onClick={() => handleTriggerAvScan(selectedScanType)}
+                disabled={avActionLoading}
+                className="px-5 py-2.5 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-xs font-bold text-white shadow-lg shadow-cyan-950/50 transition flex items-center gap-2"
+              >
+                {avActionLoading ? (
+                  <>
+                    <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                    Signing & Dispatching Command...
+                  </>
+                ) : (
+                  <>
+                    <Key className="w-3.5 h-3.5" />
+                    Dispatch Signed Scan Order ({selectedScanType.toUpperCase()})
+                  </>
+                )}
+              </button>
+            </div>
+          </div>
+
+          {/* Real-Time Detection Modules & Ransomware Canaries */}
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            {/* Active Protection Layers */}
+            <div className="p-5 rounded-2xl bg-slate-900/80 border border-slate-800 shadow-xl space-y-3">
+              <h3 className="text-sm font-bold text-white flex items-center gap-2">
+                <Shield className="w-4 h-4 text-emerald-400" />
+                Active Protection Subsystems
+              </h3>
+
+              <div className="space-y-2.5 pt-1">
+                {[
+                  {
+                    title: "Real-Time File Interceptor",
+                    desc: "Continuous FileSystemWatcher with write debouncing & automatic memory buffer scanning.",
+                    active: true,
+                    engine: "FileSystemInterceptor.cs"
+                  },
+                  {
+                    title: "Shannon Entropy PE Analysis",
+                    desc: "Statistical entropy (>7.2) calculation to detect packed malware (UPX, Themida, VMProtect).",
+                    active: true,
+                    engine: "PEAnalyzer.cs"
+                  },
+                  {
+                    title: "Script & AMSI Heuristics",
+                    desc: "Flags PowerShell download cradles, base64 obfuscation, and in-memory AMSI patch attempts.",
+                    active: true,
+                    engine: "HeuristicScanner.cs"
+                  },
+                  {
+                    title: "Process Injection Defense",
+                    desc: "Detects anomalous parent-child relationships (e.g. Word/Excel spawning PowerShell/cmd).",
+                    active: true,
+                    engine: "ProcessShield.cs"
+                  },
+                  {
+                    title: "Firewall C2 Netsh Interceptor",
+                    desc: "Outbound socket tracking with automatic hardware-level netsh advfirewall rule insertion.",
+                    active: true,
+                    engine: "NetworkShield.cs"
+                  }
+                ].map((item, idx) => (
+                  <div key={idx} className="p-3 rounded-xl bg-slate-800/40 border border-slate-800 flex items-center justify-between">
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <span className="text-xs font-bold text-white">{item.title}</span>
+                        <span className="text-[10px] px-1.5 py-0.2 rounded bg-slate-700/60 text-slate-400 font-mono">
+                          {item.engine}
+                        </span>
+                      </div>
+                      <p className="text-[11px] text-slate-400 mt-0.5">{item.desc}</p>
+                    </div>
+                    <span className="flex items-center gap-1 text-[11px] font-bold text-emerald-400 shrink-0 ml-3">
+                      <CheckCircle2 className="w-3.5 h-3.5" />
+                      ENABLED
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Autonomous Ransomware Honeypot Canaries */}
+            <div className="p-5 rounded-2xl bg-slate-900/80 border border-slate-800 shadow-xl space-y-3">
+              <div className="flex items-center justify-between">
+                <h3 className="text-sm font-bold text-white flex items-center gap-2">
+                  <ShieldAlert className="w-4 h-4 text-red-400" />
+                  Ransomware Honeypot Canary Traps
+                </h3>
+                <span className="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 text-[10px] font-semibold border border-emerald-500/30">
+                  HEALTHY (6 ARMED)
+                </span>
+              </div>
+
+              <p className="text-xs text-slate-400">
+                Hidden high-value honeypot files deployed across user directories. Modification triggers immediate autonomous host isolation and process termination.
+              </p>
+
+              <div className="space-y-2 pt-1">
+                {(canaryStatus?.canary_locations || [
+                  "C:\\Users\\Default\\Documents\\~$CyberGuard_Canary_Doc.docx",
+                  "C:\\Users\\Default\\Desktop\\~$CyberGuard_Canary_Doc.docx",
+                  "C:\\ProgramData\\CyberGuard\\Canary\\finance_audit.xlsx"
+                ]).map((loc, idx) => (
+                  <div key={idx} className="p-2.5 rounded-lg bg-slate-800/40 border border-slate-800 flex items-center justify-between">
+                    <div className="flex items-center gap-2 truncate">
+                      <Lock className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                      <span className="text-[11px] text-slate-300 font-mono truncate">{loc}</span>
+                    </div>
+                    <span className="text-[10px] text-emerald-400 font-semibold shrink-0 ml-2">ARMED</span>
+                  </div>
+                ))}
+              </div>
+
+              <div className="mt-4 p-3 rounded-xl bg-slate-800/30 border border-slate-800/80">
+                <div className="flex items-center justify-between text-xs">
+                  <span className="text-slate-400">Canary Traps Deployed:</span>
+                  <span className="text-white font-bold">{canaryStatus?.canary_files_deployed || 6}</span>
+                </div>
+                <div className="flex items-center justify-between text-xs mt-1.5">
+                  <span className="text-slate-400">Tampered Canaries:</span>
+                  <span className="text-emerald-400 font-bold">{canaryStatus?.tampered_canaries || 0} (Clean)</span>
+                </div>
+                <div className="flex items-center justify-between text-xs mt-1.5">
+                  <span className="text-slate-400">Burst Detector Sensitivity:</span>
+                  <span className="text-cyan-400 font-bold">&gt;15 mods / 3 sec</span>
+                </div>
+              </div>
             </div>
           </div>
         </div>

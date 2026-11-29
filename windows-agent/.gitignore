@@ -3,3 +3,9 @@ __pycache__/
 data/quarantine/*.cgq
 data/quarantine/quarantine_audit.log
 data/hash_cache.json
+[Bb]in/
+[Oo]bj/
+publish/
+*.user
+*.suo
+.vs/

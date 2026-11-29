@@ -1,0 +1,36 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="coverlet.collector" Version="6.0.0" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.8.0" />
+    <PackageReference Include="xunit" Version="2.5.3" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="2.5.3" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\CyberGuard.Core\CyberGuard.Core.csproj" />
+    <ProjectReference Include="..\..\src\CyberGuard.Detection\CyberGuard.Detection.csproj" />
+    <ProjectReference Include="..\..\src\CyberGuard.Quarantine\CyberGuard.Quarantine.csproj" />
+    <ProjectReference Include="..\..\src\CyberGuard.RealTimeProtection\CyberGuard.RealTimeProtection.csproj" />
+    <ProjectReference Include="..\..\src\CyberGuard.RansomwareProtection\CyberGuard.RansomwareProtection.csproj" />
+    <ProjectReference Include="..\..\src\CyberGuard.ProcessProtection\CyberGuard.ProcessProtection.csproj" />
+    <ProjectReference Include="..\..\src\CyberGuard.NetworkProtection\CyberGuard.NetworkProtection.csproj" />
+    <ProjectReference Include="..\..\src\CyberGuard.USBProtection\CyberGuard.USBProtection.csproj" />
+    <ProjectReference Include="..\..\src\CyberGuard.ThreatIntelligence\CyberGuard.ThreatIntelligence.csproj" />
+    <ProjectReference Include="..\..\src\CyberGuard.SOCConnector\CyberGuard.SOCConnector.csproj" />
+  </ItemGroup>
+
+</Project>

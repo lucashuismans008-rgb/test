@@ -1118,4 +1118,36 @@ export const api = {
     if (!res.ok) throw new Error("Failed to trigger software audit");
     return res.json();
   },
+
+  // ── Phase 10: Antivirus & Endpoint Total Protection ──
+  async getAntivirusStatus(endpointId: number) {
+    const res = await fetch(`${API_BASE}/endpoints/${endpointId}/antivirus/status`, { headers: getHeaders() });
+    if (!res.ok) throw new Error("Failed to fetch Antivirus status");
+    return res.json();
+  },
+
+  async triggerAntivirusScan(endpointId: number, scanType: string, targetPath?: string) {
+    const res = await fetch(`${API_BASE}/endpoints/${endpointId}/antivirus/scan`, {
+      method: "POST",
+      headers: getHeaders(),
+      body: JSON.stringify({ scan_type: scanType, target_path: targetPath || "" }),
+    });
+    if (!res.ok) throw new Error("Failed to dispatch Antivirus scan");
+    return res.json();
+  },
+
+  async updateAntivirusSignatures(endpointId: number) {
+    const res = await fetch(`${API_BASE}/endpoints/${endpointId}/antivirus/update-signatures`, {
+      method: "POST",
+      headers: getHeaders(),
+    });
+    if (!res.ok) throw new Error("Failed to dispatch signature update");
+    return res.json();
+  },
+
+  async getHoneypotCanaryStatus(endpointId: number) {
+    const res = await fetch(`${API_BASE}/endpoints/${endpointId}/antivirus/canaries`, { headers: getHeaders() });
+    if (!res.ok) throw new Error("Failed to fetch Honeypot Canary status");
+    return res.json();
+  },
 };
