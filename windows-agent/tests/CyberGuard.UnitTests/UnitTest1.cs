@@ -11,6 +11,7 @@ using CyberGuard.ProcessProtection;
 using CyberGuard.NetworkProtection;
 using CyberGuard.ThreatIntelligence;
 using CyberGuard.SOCConnector;
+using CyberGuard.Notifications;
 
 namespace CyberGuard.UnitTests
 {
@@ -156,6 +157,68 @@ namespace CyberGuard.UnitTests
             {
                 Assert.NotNull(result);
             }
+        }
+
+        // ── Notification system tests ──────────────────────────────────
+
+        [Fact]
+        public void AlertDeduplicator_SuppressesDuplicateWithin60s()
+        {
+            var dedup = new AlertDeduplicator(TimeSpan.FromSeconds(60));
+            var alert = new AlertMessage
+            {
+                Sha256     = "abc123",
+                FilePath   = @"C:\test\malware.exe",
+                ThreatName = "Trojan.Generic"
+            };
+
+            bool first  = dedup.IsDuplicate(alert);
+            bool second = dedup.IsDuplicate(alert);
+
+            Assert.False(first,  "First occurrence should NOT be suppressed");
+            Assert.True(second,  "Second identical alert within 60s should be suppressed");
+        }
+
+        [Fact]
+        public void AlertDeduplicator_AllowsDifferentThreatsSeparately()
+        {
+            var dedup = new AlertDeduplicator(TimeSpan.FromSeconds(60));
+
+            var alert1 = new AlertMessage { Sha256 = "hash1", FilePath = @"C:\a.exe", ThreatName = "EICAR" };
+            var alert2 = new AlertMessage { Sha256 = "hash2", FilePath = @"C:\b.exe", ThreatName = "WannaCry" };
+
+            bool dup1 = dedup.IsDuplicate(alert1);
+            bool dup2 = dedup.IsDuplicate(alert2);
+
+            Assert.False(dup1, "Alert1 should not be suppressed");
+            Assert.False(dup2, "Alert2 (different hash/path) should not be suppressed");
+        }
+
+        [Fact]
+        public void AlertMessage_SerializationRoundTrip()
+        {
+            var original = new AlertMessage
+            {
+                Id         = "test-id-001",
+                FilePath   = @"C:\Windows\Temp\evil.exe",
+                FileName   = "evil.exe",
+                ThreatName = "Ransomware.WannaCry",
+                Engine     = "RansomwareShield",
+                Sha256     = "deadbeef00112233",
+                Severity   = AlertSeverity.Critical,
+                RiskScore  = 95,
+                AlertType  = "RANSOMWARE"
+            };
+
+            var json = System.Text.Json.JsonSerializer.Serialize(original);
+            var restored = System.Text.Json.JsonSerializer.Deserialize<AlertMessage>(json);
+
+            Assert.NotNull(restored);
+            Assert.Equal(original.Id,         restored!.Id);
+            Assert.Equal(original.ThreatName,  restored.ThreatName);
+            Assert.Equal(original.Severity,    restored.Severity);
+            Assert.Equal(original.RiskScore,   restored.RiskScore);
+            Assert.Equal(original.AlertType,   restored.AlertType);
         }
     }
 }

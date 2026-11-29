@@ -1,4 +1,4 @@
-﻿<#
+<#
 .SYNOPSIS
     CyberGuard Total Protection — C# Edition Deployment & Installation Script
 .DESCRIPTION

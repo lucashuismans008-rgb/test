@@ -13,6 +13,7 @@ using CyberGuard.ProcessProtection;
 using CyberGuard.NetworkProtection;
 using CyberGuard.USBProtection;
 using CyberGuard.SOCConnector;
+using CyberGuard.Notifications;
 
 namespace CyberGuard.Service
 {
@@ -28,6 +29,7 @@ namespace CyberGuard.Service
         private readonly UsbShield _usbShield;
         private readonly ISOCConnector _socConnector;
         private readonly SecurityPosture _posture;
+        private readonly AlertServer _alertServer;
 
         public Worker(ILogger<Worker> logger)
         {
@@ -42,6 +44,9 @@ namespace CyberGuard.Service
 
             // Connect to central FastAPI SOC backend
             _socConnector = new SOCClient();
+
+            // Named Pipe alert server — broadcasts threat alerts to Desktop UI
+            _alertServer = new AlertServer(null);
 
             _posture = new SecurityPosture
             {
@@ -70,6 +75,54 @@ namespace CyberGuard.Service
                 _posture.QuarantinedCount++;
             }
 
+            // Build alert message and broadcast to Desktop via Named Pipe
+            var alert = new AlertMessage
+            {
+                FilePath   = threat.FilePath,
+                FileName   = Path.GetFileName(threat.FilePath),
+                ThreatName = threat.ThreatName,
+                Engine     = threat.Engine,
+                Sha256     = threat.Sha256 ?? string.Empty,
+                Details    = $"Detected by {threat.Engine} engine.",
+                Severity   = threat.Severity switch
+                {
+                    ThreatSeverity.Critical => AlertSeverity.Critical,
+                    ThreatSeverity.High     => AlertSeverity.High,
+                    ThreatSeverity.Medium   => AlertSeverity.Medium,
+                    _                       => AlertSeverity.Low
+                },
+                RiskScore       = threat.Severity switch
+                {
+                    ThreatSeverity.Critical => 95,
+                    ThreatSeverity.High     => 75,
+                    ThreatSeverity.Medium   => 50,
+                    _                       => 25
+                },
+                AlertType       = threat.Engine?.Contains("Ransomware", StringComparison.OrdinalIgnoreCase) == true
+                                  ? "RANSOMWARE" : "MALWARE",
+                AutoQuarantined = threat.ActionTaken == ResponseAction.Quarantine
+            };
+
+            // Fire-and-forget: broadcast to Desktop; await user action
+            _ = Task.Run(async () =>
+            {
+                try
+                {
+                    var userAction = await _alertServer.BroadcastAlertAsync(alert);
+                    _logger.LogInformation("User action for {ThreatName}: {Action}", threat.ThreatName, userAction);
+
+                    if (userAction == AlertAction.Allow || userAction == AlertAction.AllowOnce)
+                    {
+                        // User chose to allow — log to SOC with ALLOW status
+                        threat.ActionTaken = ResponseAction.Alert; // No Allow enum, use Alert as allowed marker
+                    }
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogDebug("AlertServer broadcast error: {Msg}", ex.Message);
+                }
+            });
+
             try
             {
                 await _socConnector.ReportThreatAsync(threat);
@@ -86,6 +139,9 @@ namespace CyberGuard.Service
 
             try
             {
+                _alertServer.Start();
+                _logger.LogInformation("Alert Server (Named Pipe) started — listening for Desktop clients.");
+
                 _realTimeInterceptor.Start();
                 _logger.LogInformation("Real-Time File System Interceptor active.");
 
@@ -141,6 +197,7 @@ namespace CyberGuard.Service
 
             _realTimeInterceptor.Stop();
             _ransomwareShield.Stop();
+            _alertServer.Dispose();
             _logger.LogInformation("CyberGuard Total Protection Service stopped.");
         }
     }

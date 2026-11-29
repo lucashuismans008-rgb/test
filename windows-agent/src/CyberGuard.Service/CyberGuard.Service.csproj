@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk.Worker">
 
   <PropertyGroup>
-    <TargetFramework>net8.0</TargetFramework>
+    <TargetFramework>net8.0-windows</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <UserSecretsId>dotnet-CyberGuard.Service-b213e45a-50e7-4beb-b563-a07b8d13c921</UserSecretsId>
@@ -22,5 +22,6 @@
     <ProjectReference Include="..\CyberGuard.USBProtection\CyberGuard.USBProtection.csproj" />
     <ProjectReference Include="..\CyberGuard.ThreatIntelligence\CyberGuard.ThreatIntelligence.csproj" />
     <ProjectReference Include="..\CyberGuard.SOCConnector\CyberGuard.SOCConnector.csproj" />
+    <ProjectReference Include="..\CyberGuard.Notifications\CyberGuard.Notifications.csproj" />
   </ItemGroup>
 </Project>

@@ -13,6 +13,11 @@ using CyberGuard.Quarantine;
 using CyberGuard.RealTimeProtection;
 using CyberGuard.RansomwareProtection;
 using CyberGuard.SOCConnector;
+using Button = System.Windows.Controls.Button;
+using Brushes = System.Windows.Media.Brushes;
+using Color = System.Windows.Media.Color;
+using OpenFileDialog = Microsoft.Win32.OpenFileDialog;
+using MessageBox = System.Windows.MessageBox;
 
 namespace CyberGuard.Desktop
 {
@@ -41,8 +46,10 @@ namespace CyberGuard.Desktop
 
             ListThreats.ItemsSource = _threatLog;
 
-            _realtime.ThreatDetected += OnThreatDetected;
+            _realtime.ThreatDetected   += OnThreatDetected;
+            _realtime.ThreatDetected   += OnThreatDetectedWithPopup;
             _ransomware.ThreatDetected += OnThreatDetected;
+            _ransomware.ThreatDetected += OnThreatDetectedWithPopup;
 
             _realtime.Start();
             _ransomware.Start();
@@ -193,6 +200,59 @@ namespace CyberGuard.Desktop
             bool ok = await _soc.SendHeartbeatAsync(_posture);
             MessageBox.Show(ok ? "Heartbeat confirmed by SOC Server!" : "Failed to reach SOC Server (Telemetry buffered offline).",
                 "SOC Telemetry Sync", MessageBoxButton.OK, ok ? MessageBoxImage.Information : MessageBoxImage.Warning);
+        }
+
+        // ── Minimize to tray instead of closing ────────────────────────
+        protected override void OnClosing(System.ComponentModel.CancelEventArgs e)
+        {
+            e.Cancel = true;  // Don't actually close
+            Hide();           // Hide window; tray icon keeps app alive
+            App.TrayManager.ShowBalloon(
+                "CyberGuard is still running",
+                "CyberGuard Total Protection is active in the background.\nRight-click the tray icon to open or exit.",
+                System.Windows.Forms.ToolTipIcon.Info);
+        }
+
+        // ── Wire real-time detections → notification popups ────────────
+        private void OnThreatDetectedWithPopup(object? sender, ThreatDetectionRecord threat)
+        {
+            Dispatcher.Invoke(() =>
+            {
+                _posture.ActiveThreatsCount++;
+                TxtThreatCount.Text = _posture.ActiveThreatsCount.ToString();
+                _threatLog.Insert(0,
+                    $"[{DateTime.Now:HH:mm:ss}] ⚠️ {threat.ThreatName} in {System.IO.Path.GetFileName(threat.FilePath)} ({threat.Severity})");
+                LoadQuarantineAsync();
+
+                // Show interactive popup
+                var alert = new CyberGuard.Notifications.AlertMessage
+                {
+                    FilePath   = threat.FilePath,
+                    FileName   = System.IO.Path.GetFileName(threat.FilePath),
+                    ThreatName = threat.ThreatName,
+                    Engine     = threat.Engine,
+                    Sha256     = threat.Sha256 ?? string.Empty,
+                    Severity   = threat.Severity switch
+                    {
+                        ThreatSeverity.Critical => CyberGuard.Notifications.AlertSeverity.Critical,
+                        ThreatSeverity.High     => CyberGuard.Notifications.AlertSeverity.High,
+                        ThreatSeverity.Medium   => CyberGuard.Notifications.AlertSeverity.Medium,
+                        _                       => CyberGuard.Notifications.AlertSeverity.Low
+                    },
+                    RiskScore      = threat.Severity switch
+                    {
+                        ThreatSeverity.Critical => 95,
+                        ThreatSeverity.High     => 75,
+                        ThreatSeverity.Medium   => 50,
+                        _                       => 25
+                    },
+                    AlertType      = threat.Engine?.Contains("Ransomware", StringComparison.OrdinalIgnoreCase) == true
+                                     ? "RANSOMWARE" : "MALWARE",
+                    AutoQuarantined = threat.ActionTaken == ResponseAction.Quarantine
+                };
+
+                App.ShowThreatAlert(alert);
+            });
         }
     }
 }
