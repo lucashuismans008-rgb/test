@@ -5,11 +5,19 @@ using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
 using CyberGuard.Core;
+using CyberGuard.ThreatIntelligence;
 
 namespace CyberGuard.Detection
 {
     public class ScannerEngine : IScannerEngine
     {
+        private readonly VirusTotalClient _vtClient;
+
+        public ScannerEngine(string? virusTotalApiKey = null)
+        {
+            _vtClient = new VirusTotalClient(virusTotalApiKey);
+        }
+
         public async Task<ThreatDetectionRecord?> ScanBytesAsync(byte[] buffer, string fileName = "memory_buffer")
         {
             if (buffer == null || buffer.Length == 0) return null;
@@ -25,6 +33,10 @@ namespace CyberGuard.Detection
             // 3. Heuristic Script Check
             var heuMatch = HeuristicScanner.ScanHeuristics(buffer, fileName);
             if (heuMatch != null) return heuMatch;
+
+            // 4. VirusTotal v3 Cloud API Reputation Check
+            var vtMatch = await _vtClient.ScanFileWithVirusTotalAsync(fileName, buffer);
+            if (vtMatch != null) return vtMatch;
 
             return null;
         }
@@ -68,13 +80,24 @@ namespace CyberGuard.Detection
                     Details = "Interception confirmed: Windows Defender actively quarantined or blocked this file on disk."
                 };
             }
-            catch (Exception ex)
+            catch
             {
                 // File in exclusive use by another system process
                 return null;
             }
 
-            return await ScanBytesAsync(data, filePath);
+            // Local checks
+            var localMatch = await ScanBytesAsync(data, filePath);
+            if (localMatch != null) return localMatch;
+
+            // VirusTotal cloud scan on full file hash if file is larger than 20MB
+            if (new FileInfo(filePath).Length > 20 * 1024 * 1024)
+            {
+                var vtLargeMatch = await _vtClient.ScanFileWithVirusTotalAsync(filePath, null, ct);
+                if (vtLargeMatch != null) return vtLargeMatch;
+            }
+
+            return null;
         }
 
         public async Task<ScanSummary> RunScanAsync(

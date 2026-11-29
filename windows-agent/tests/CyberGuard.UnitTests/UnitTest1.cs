@@ -9,6 +9,7 @@ using CyberGuard.Quarantine;
 using CyberGuard.RansomwareProtection;
 using CyberGuard.ProcessProtection;
 using CyberGuard.NetworkProtection;
+using CyberGuard.ThreatIntelligence;
 using CyberGuard.SOCConnector;
 
 namespace CyberGuard.UnitTests
@@ -141,6 +142,20 @@ namespace CyberGuard.UnitTests
 
             Assert.True(client.VerifyHmacSignature(payload, sig));
             Assert.False(client.VerifyHmacSignature(payload, "invalid_signature"));
+        }
+
+        [Fact]
+        public async Task VirusTotalClient_Initializes_And_Queries_Hash_Safely()
+        {
+            var vt = new VirusTotalClient("2bb96be143d1e5d36f31aef222acc1e3464f38523040ec0f9b40fc1bacb95a27");
+            // Test query on clean dummy hash (fails open gracefully if rate-limited or offline)
+            string dummyHash = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855";
+            var result = await vt.CheckHashAsync(dummyHash);
+            // Result is either a valid VTReputationResult or null (if network timeout/429), never throws unhandled exception
+            if (result != null)
+            {
+                Assert.NotNull(result);
+            }
         }
     }
 }

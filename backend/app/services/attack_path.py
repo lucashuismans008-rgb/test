@@ -21,7 +21,7 @@ logger = logging.getLogger("CyberGuard.AttackPath")
 
 
 def utc_now() -> datetime:
-    return datetime.now(timezone.utc)
+    return datetime.now(timezone.utc).replace(tzinfo=None)
 
 
 MITRE_MAP: Dict[str, List[str]] = {
@@ -143,7 +143,7 @@ async def build_attack_graph(org_id: int, db: AsyncSession) -> List[AttackPath]:
         created_paths.append(path)
 
     # Privilege escalation paths: admin users with weak controls
-    admin_users = [u for u in users if u.role.value in ("Administrator", "Owner")]
+    admin_users = [u for u in users if (u.role.value if hasattr(u.role, 'value') else str(u.role)) in ("Administrator", "Owner", "admin", "owner")]
     for user in admin_users:
         if user.totp_enabled:
             continue   # MFA enabled – lower risk

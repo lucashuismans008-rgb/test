@@ -437,20 +437,41 @@ async def get_sysmon_events(
         .limit(limit)
     )
     events = result.scalars().all()
-    return [SysmonEventResponse(
-        id=ev.id,
-        endpoint_id=ev.endpoint_id,
-        event_id=ev.event_data.get("event_id", 0) if ev.event_data else 0,
-        event_type=ev.event_type,
-        description=ev.description,
-        process_name=ev.event_data.get("process_name", "") if ev.event_data else "",
-        process_path=ev.event_data.get("process_path", "") if ev.event_data else "",
-        mitre_tactic=ev.mitre_tactic or "",
-        mitre_technique=ev.mitre_technique or "",
-        severity=ev.severity.value if ev.severity else "medium",
-        timestamp=ev.timestamp,
-        event_data=ev.event_data or {},
-    ) for ev in events]
+    resp_items = []
+    for ev in events:
+        evidence = ev.evidence if isinstance(ev.evidence, dict) else {}
+        event_id = evidence.get("event_id", 1)
+        event_type = getattr(ev, "event_category", None) or getattr(ev, "event_type", "SECURITY_EVENT")
+        description = getattr(ev, "title", None) or getattr(ev, "description", "Sysmon Event")
+        proc_name = getattr(ev, "process_name", None) or evidence.get("process_name", "")
+        proc_path = evidence.get("process_path", "")
+        tactic = getattr(ev, "mitre_tactic", None) or evidence.get("mitre_tactic", "")
+        technique = getattr(ev, "mitre_technique", None) or evidence.get("mitre_technique", "")
+        
+        # Safe severity extraction (enum or string)
+        sev_val = "medium"
+        if ev.severity:
+            sev_val = ev.severity.value if hasattr(ev.severity, "value") else str(ev.severity).lower()
+
+        ts = ev.timestamp or datetime.utcnow()
+        if hasattr(ts, "tzinfo") and ts.tzinfo is not None:
+            ts = ts.replace(tzinfo=None)
+
+        resp_items.append(SysmonEventResponse(
+            id=ev.id,
+            endpoint_id=ev.endpoint_id,
+            event_id=int(event_id) if str(event_id).isdigit() else 1,
+            event_type=str(event_type),
+            description=str(description),
+            process_name=str(proc_name or ""),
+            process_path=str(proc_path or ""),
+            mitre_tactic=str(tactic or ""),
+            mitre_technique=str(technique or ""),
+            severity=sev_val,
+            timestamp=ts,
+            event_data=evidence,
+        ))
+    return resp_items
 
 
 # ===========================================================================

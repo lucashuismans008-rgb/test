@@ -2,6 +2,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\CyberGuard.Core\CyberGuard.Core.csproj" />
+    <ProjectReference Include="..\CyberGuard.ThreatIntelligence\CyberGuard.ThreatIntelligence.csproj" />
   </ItemGroup>
 
   <PropertyGroup>

@@ -96,8 +96,8 @@ async def collect_system_metrics() -> Dict[str, Any]:
     last_backup_info: Optional[Dict[str, Any]] = None
 
     async with AsyncSessionLocal() as session:
-        # Failed jobs in last 24h
-        cutoff_24h = datetime.now(timezone.utc) - timedelta(hours=24)
+        # Failed jobs in last 24h (ensure offset-naive UTC datetime for PostgreSQL)
+        cutoff_24h = datetime.now(timezone.utc).replace(tzinfo=None) - timedelta(hours=24)
         failed_res = await session.execute(
             select(func.count(JobExecutionLog.id)).where(
                 JobExecutionLog.status == "FAILED",
